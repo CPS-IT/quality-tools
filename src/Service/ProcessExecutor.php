@@ -15,6 +15,12 @@ use Symfony\Component\Process\Process;
  */
 final readonly class ProcessExecutor
 {
+    /**
+     * Analysis tools legitimately run for minutes on larger projects, so
+     * Symfony's default of 60 seconds would abort them.
+     */
+    public const int PROCESS_TIMEOUT_SECONDS = 300;
+
     /** @var \Closure(list<string>, string, array<string, string>): Process */
     private \Closure $processFactory;
 
@@ -41,6 +47,7 @@ final readonly class ProcessExecutor
         OutputCollectorInterface $collector,
     ): int {
         $process = ($this->processFactory)($command, $workingDirectory, $environment);
+        $process->setTimeout(self::PROCESS_TIMEOUT_SECONDS);
 
         $process->run(function (string $type, string $buffer) use ($collector): void {
             if ($type === Process::ERR) {
