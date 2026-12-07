@@ -49,7 +49,6 @@ This versioning makes it easy to select the right version for your TYPO3 project
 | [ergebnis/composer-normalize][composer-normalize] | Composer plugin to normalize composer.json files       |
 | [helmich/typo3-typoscript-lint][typoscript-lint]  | Linter for TYPO3 TypoScript files                      |
 | [phpstan/phpstan][phpstan]                        | Static analysis tool for PHP                           |
-| [phpunit/php-code-coverage][php-code-coverage]    | Code coverage information for PHP                      |
 | [ssch/typo3-rector][typo3-rector]                 | TYPO3-specific automated code upgrades and refactoring |
 | [typo3/coding-standards][coding-standards]        | TYPO3 coding standards and code style tools            |
 
@@ -270,7 +269,6 @@ vendor/bin/qt lint:phpstan --memory-limit=1024M
 [composer-normalize]: https://packagist.org/packages/ergebnis/composer-normalize
 [typoscript-lint]: https://packagist.org/packages/helmich/typo3-typoscript-lint
 [phpstan]: https://packagist.org/packages/phpstan/phpstan
-[php-code-coverage]: https://packagist.org/packages/phpunit/php-code-coverage
 [typo3-rector]: https://packagist.org/packages/ssch/typo3-rector
 [coding-standards]: https://packagist.org/packages/typo3/coding-standards
 [testing-framework]: https://packagist.org/packages/typo3/testing-framework
