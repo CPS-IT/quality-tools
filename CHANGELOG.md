@@ -16,6 +16,17 @@ See [ADR-0006](docs/architecture/0006-typo3-aligned-trunk-based-versioning.md) f
 
 ## [Unreleased]
 
+## [14.0.1] - 2026-12-07
+
+### Removed
+- Unused requirement `phpunit/php-code-coverage` (GL#43). It pinned
+  consuming projects to PHPUnit 11; projects can now use PHPUnit 12.
+
+### Security
+- Locked symfony/config, symfony/filesystem, symfony/mime and symfony/yaml
+  updated to versions that fix CVE-2026-123824, CVE-2026-135803,
+  CVE-2026-45070 and CVE-2026-123792
+
 ## [14.0.0] - 2026-09-06
 
 ### Added
