@@ -112,7 +112,8 @@ See [ADR-0006](docs/architecture/0006-typo3-aligned-trunk-based-versioning.md) f
 ### Added
 - Initial experimental release
 
-[Unreleased]: https://github.com/CPS-IT/quality-tools/compare/14.0.0...HEAD
+[Unreleased]: https://github.com/CPS-IT/quality-tools/compare/14.0.1...HEAD
+[14.0.1]: https://github.com/CPS-IT/quality-tools/compare/14.0.0...14.0.1
 [14.0.0]: https://github.com/CPS-IT/quality-tools/compare/13.1.2...14.0.0
 [13.1.2]: https://github.com/CPS-IT/quality-tools/compare/13.1.1...13.1.2
 [13.1.1]: https://github.com/CPS-IT/quality-tools/compare/13.1.0...13.1.1
