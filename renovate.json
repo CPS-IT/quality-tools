@@ -2,9 +2,22 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
     "github>CPS-IT/renovate-config:default",
-    "group:all"
-  ],"baseBranchPatterns": [
+    "group:allNonMajor"
+  ],
+  "baseBranchPatterns": [
     "main",
     "13.x"
+  ],
+  "packageRules": [
+    {
+      "description": "No major updates on the 13.x support branch (bugfixes only, see ADR-0006)",
+      "matchBaseBranches": [
+        "13.x"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "enabled": false
+    }
   ]
 }
