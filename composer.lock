@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "2c88f518c3aefd8e347bf45205995446",
+    "content-hash": "03827a5ebbb795e57241acfc4d0db7ba",
     "packages": [
         {
             "name": "a9f/fractor",
@@ -487,27 +487,27 @@
         },
         {
             "name": "a9f/typo3-fractor",
-            "version": "v1.0.0",
+            "version": "v1.1.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/andreaswolf/fractor-typo3-fractor.git",
-                "reference": "14f6cd94e40a375b8dd711b342d3d8b7e3a5426b"
+                "reference": "e5a5a5306df24e1f418ff9c2c2f3a12195f2f0fb"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/andreaswolf/fractor-typo3-fractor/zipball/14f6cd94e40a375b8dd711b342d3d8b7e3a5426b",
-                "reference": "14f6cd94e40a375b8dd711b342d3d8b7e3a5426b",
+                "url": "https://api.github.com/repos/andreaswolf/fractor-typo3-fractor/zipball/e5a5a5306df24e1f418ff9c2c2f3a12195f2f0fb",
+                "reference": "e5a5a5306df24e1f418ff9c2c2f3a12195f2f0fb",
                 "shasum": ""
             },
             "require": {
-                "a9f/fractor": "^1.0",
-                "a9f/fractor-extension-installer": "^1.0",
-                "a9f/fractor-fluid": "^1.0",
-                "a9f/fractor-htaccess": "^1.0",
-                "a9f/fractor-typoscript": "^1.0",
-                "a9f/fractor-xliff": "^1.0",
-                "a9f/fractor-xml": "^1.0",
-                "a9f/fractor-yaml": "^1.0",
+                "a9f/fractor": "^1.1",
+                "a9f/fractor-extension-installer": "^1.1",
+                "a9f/fractor-fluid": "^1.1",
+                "a9f/fractor-htaccess": "^1.1",
+                "a9f/fractor-typoscript": "^1.1",
+                "a9f/fractor-xliff": "^1.1",
+                "a9f/fractor-xml": "^1.1",
+                "a9f/fractor-yaml": "^1.1",
                 "ext-dom": "*",
                 "php": "^8.2",
                 "symplify/rule-doc-generator-contracts": "^11.2"
@@ -518,7 +518,7 @@
             "type": "fractor-extension",
             "extra": {
                 "branch-alias": {
-                    "dev-main": "0.5-dev"
+                    "dev-main": "1.1-dev"
                 }
             },
             "autoload": {
@@ -540,7 +540,7 @@
                     "role": "Lead Developer"
                 }
             ],
-            "description": "TYPO3 extension for the File Read-Analyse-Change Tool. Allows modifying XML files",
+            "description": "TYPO3 extension for the File Read-Analyse-Change Tool. Allows modifying all sorts of files TYPO3 understands",
             "keywords": [
                 "automation",
                 "dev",
@@ -551,10 +551,10 @@
                 "upgrade"
             ],
             "support": {
-                "source": "https://github.com/andreaswolf/fractor-typo3-fractor/tree/v1.0.0"
+                "source": "https://github.com/andreaswolf/fractor-typo3-fractor/tree/v1.1.0"
             },
-            "time": "2026-07-07T17:09:53+00:00",
-            "published-time": "2026-07-07T17:10:15+00:00"
+            "time": "2026-09-25T12:42:45+00:00",
+            "published-time": "2026-09-25T12:43:07+00:00"
         },
         {
             "name": "armin/editorconfig-cli",
