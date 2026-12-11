@@ -131,10 +131,15 @@ final class MultiPathScanningTest extends TestCase
         $resolvedPaths = $config->getResolvedPathsForTool('php-cs-fixer');
 
         // Verify all paths are resolved correctly
-        $this->assertCount(4, $resolvedPaths, 'All configured paths should be resolved');
+        $this->assertCount(3, $resolvedPaths, 'Only the configured paths should be resolved');
         $this->assertContains(realpath($this->tempProjectRoot . '/src'), $resolvedPaths);
         $this->assertContains(realpath($this->tempProjectRoot . '/vendor/cpsit/package1'), $resolvedPaths);
         $this->assertContains(realpath($this->tempProjectRoot . '/vendor/fr/package2'), $resolvedPaths);
+        $this->assertNotContains(
+            realpath($this->tempProjectRoot . '/packages'),
+            $resolvedPaths,
+            'Default scan paths must not be added to configured scan paths',
+        );
 
         chdir($originalCwd);
     }
