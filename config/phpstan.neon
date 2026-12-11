@@ -1,5 +1,7 @@
 parameters:
 	level: 6
+	# Resolved against the directory qt (or phpstan) is run from, i.e. the project root,
+	# so the paths do not depend on the location of the vendor directory
 	paths:
-		- ../../../../../packages
-		- ../../../../../config/system
+		- %currentWorkingDirectory%/packages
+		- %currentWorkingDirectory%/config/system
