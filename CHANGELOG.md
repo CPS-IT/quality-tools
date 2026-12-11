@@ -18,6 +18,7 @@ See [ADR-0006](docs/architecture/0006-typo3-aligned-trunk-based-versioning.md) f
 
 ### Fixed
 - Tool processes no longer abort after 60 seconds: `ProcessExecutor` ran every tool with Symfony Process' default timeout, which killed Rector or PHPStan runs on larger projects; the limit is now 5 minutes
+- `paths.scan` in `.quality-tools.yaml` now replaces the default scan paths (`packages/`, `config/system/`) instead of being added to them, so a project can narrow the scan scope (GL#45)
 
 ## [14.0.1] - 2026-12-07
 

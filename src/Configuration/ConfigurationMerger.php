@@ -11,6 +11,9 @@ namespace Cpsit\QualityTools\Configuration;
  */
 final class ConfigurationMerger
 {
+    private const string PACKAGE_DEFAULTS_SOURCE = 'package_defaults';
+    private const string SCAN_PATHS_KEY = 'quality-tools.paths.scan';
+
     private array $sourceMap = [];
     private array $conflicts = [];
 
@@ -88,6 +91,10 @@ final class ConfigurationMerger
                 if (\is_array($value)) {
                     $this->populateSourceMapForNewArray($targetSourceMap, $value, $sourceName, $currentKeyPath);
                 }
+            } elseif ($this->replacesPackageDefaultScanPaths($keyPathStr, $targetSourceMap)) {
+                // Scan paths configured by the user replace the package defaults
+                $target[$key] = $value;
+                $targetSourceMap[$keyPathStr] = $sourceName;
             } elseif (\is_array($value) && \is_array($target[$key])) {
                 // Both are arrays, determine merge strategy
                 $mergeStrategy = $this->getMergeStrategy($currentKeyPath);
@@ -161,6 +168,16 @@ final class ConfigurationMerger
                 $targetSourceMap[$keyPathStr] = $sourceName;
             }
         }
+    }
+
+    /**
+     * Whether the value at the given key path holds the default scan paths
+     * of the package, which are replaced instead of merged.
+     */
+    private function replacesPackageDefaultScanPaths(string $keyPathStr, array $targetSourceMap): bool
+    {
+        return $keyPathStr === self::SCAN_PATHS_KEY
+            && ($targetSourceMap[$keyPathStr] ?? null) === self::PACKAGE_DEFAULTS_SOURCE;
     }
 
     /**
