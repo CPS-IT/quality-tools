@@ -252,6 +252,47 @@ final class RectorRunnerTest extends TestCase
         self::assertTrue($result->isSuccessful());
     }
 
+    #[Test]
+    public function runPassesProjectPhpVersionToRector(): void
+    {
+        $this->configuration->method('getResolvedPathsForTool')->willReturn(['/project/packages']);
+        $this->configuration->method('getProjectPhpVersion')->willReturn('8.4');
+
+        self::assertSame('8.4', $this->captureEnvironment()['QT_PHP_VERSION'] ?? null);
+    }
+
+    #[Test]
+    public function runPrefersRectorPhpVersionOverProjectPhpVersion(): void
+    {
+        // setUp() already stubs getToolConfig(), so use a separate configuration
+        $configuration = $this->createMock(ConfigurationInterface::class);
+        $configuration->method('getResolvedPathsForTool')->willReturn(['/project/packages']);
+        $configuration->method('getToolConfig')->with('rector')->willReturn(['php_version' => '8.5']);
+        $configuration->method('getProjectPhpVersion')->willReturn('8.4');
+        $this->configLoader = $this->createMock(ConfigurationLoaderInterface::class);
+        $this->configLoader->method('load')->willReturn($configuration);
+
+        self::assertSame('8.5', $this->captureEnvironment()['QT_PHP_VERSION'] ?? null);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function captureEnvironment(): array
+    {
+        $capturedEnv = [];
+        $executor = new ProcessExecutor(function (array $command, string $cwd, array $env) use (&$capturedEnv): Process {
+            $capturedEnv = $env;
+
+            return $this->createMockProcess(0);
+        });
+
+        $runner = new RectorRunner($executor, $this->projectEnv, $this->configLoader);
+        $runner->run(new ToolRunRequest('rector', dryRun: true), new BufferingOutputCollector());
+
+        return $capturedEnv;
+    }
+
     private function createRunner(?ProcessExecutor $executor = null): RectorRunner
     {
         $executor ??= $this->createMockExecutor();

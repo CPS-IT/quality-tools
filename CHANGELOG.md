@@ -18,6 +18,7 @@ See [ADR-0006](docs/architecture/0006-typo3-aligned-trunk-based-versioning.md) f
 
 ### Fixed
 - Tool processes no longer abort after 60 seconds: `ProcessExecutor` ran every tool with Symfony Process' default timeout, which killed Rector or PHPStan runs on larger projects; the limit is now 5 minutes
+- `project.php_version` (or `tools.rector.php_version`) is now passed to Rector; the shipped Rector configurations were fixed to PHP 8.3 and the ExtEmConf constraint `8.2.0-8.3.99` (GL#47)
 
 ## [14.0.1] - 2026-12-07
 
