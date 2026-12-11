@@ -267,7 +267,7 @@ final class PhpStanRunnerTest extends TestCase
     }
 
     #[Test]
-    public function runUsesConfigurationPaths(): void
+    public function runPassesSingleConfiguredPathOnCommandLine(): void
     {
         $this->configuration->method('getResolvedPathsForTool')
             ->with('phpstan')
@@ -279,9 +279,8 @@ final class PhpStanRunnerTest extends TestCase
 
         $runner->run($request, new BufferingOutputCollector());
 
-        // Single path from config is NOT passed on CLI (only pathOverride triggers that)
         self::assertIsArray($capturedCommand);
-        self::assertNotContains('/project/packages', $capturedCommand);
+        self::assertSame('/project/packages', $capturedCommand[array_key_last($capturedCommand)]);
     }
 
     #[Test]

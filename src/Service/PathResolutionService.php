@@ -55,16 +55,13 @@ final class PathResolutionService
     public function getResolvedPathsForTool(array $data, string $tool, string $projectRoot): array
     {
         $toolPaths = $this->getToolPaths($data, $tool);
+        $scanPaths = $toolPaths !== []
+            ? array_map($this->normalizePath(...), $toolPaths)
+            : $this->getScanPaths($data);
 
-        if (!empty($toolPaths)) {
-            return $toolPaths;
-        }
-
-        $pathScanner = $this->getPathScanner($projectRoot);
-        $scanPaths = $this->getScanPaths($data);
-
-        // Use the PathScanner to resolve the scan paths
-        return $pathScanner->resolvePaths($scanPaths);
+        // Resolve relative to the project root, so that tools and temporary
+        // configuration files receive absolute paths
+        return $this->getPathScanner($projectRoot)->resolvePaths($scanPaths);
     }
 
     /**
