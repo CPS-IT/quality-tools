@@ -18,6 +18,10 @@ See [ADR-0006](docs/architecture/0006-typo3-aligned-trunk-based-versioning.md) f
 
 ### Fixed
 - Tool processes no longer abort after 60 seconds: `ProcessExecutor` ran every tool with Symfony Process' default timeout, which killed Rector or PHPStan runs on larger projects; the limit is now 5 minutes
+- `lint:composer` and `fix:composer` now always check the project root `composer.json` unless tool-specific paths are configured; with the default scan paths they found no file and failed (GL#49)
+
+### Added
+- Schema entry `tools.composer-normalize` (`enabled`, `paths`), so the files checked by `lint:composer` can be configured, e.g. `packages/*` for package-level files (GL#49)
 
 ## [14.0.1] - 2026-12-07
 

@@ -150,6 +150,9 @@
         },
         "typoscript-lint": {
           "$ref": "#/definitions/typoscript_lint_config"
+        },
+        "composer-normalize": {
+          "$ref": "#/definitions/composer_normalize_config"
         }
       },
       "additionalProperties": false
@@ -296,6 +299,20 @@
           "type": "string",
           "description": "Path to custom TypoScript Lint configuration file (e.g., typoscript-lint.yml)",
           "minLength": 1
+        },
+        "paths": {
+          "$ref": "#/definitions/tool_paths"
+        }
+      },
+      "additionalProperties": false
+    },
+    "composer_normalize_config": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Enable or disable Composer Normalize",
+          "default": true
         },
         "paths": {
           "$ref": "#/definitions/tool_paths"

@@ -100,6 +100,26 @@ final class ConfigurationValidatorTest extends TestCase
         self::assertFalse($result->hasErrors());
     }
 
+    public function testValidateComposerNormalizeToolPaths(): void
+    {
+        $config = [
+            'quality-tools' => [
+                'tools' => [
+                    'composer-normalize' => [
+                        'enabled' => true,
+                        'paths' => [
+                            'scan' => ['./', 'packages/*'],
+                        ],
+                    ],
+                ],
+            ],
+        ];
+
+        $result = $this->validator->validateSafe($config);
+
+        self::assertTrue($result->isValid(), implode(', ', $result->getErrors()));
+    }
+
     public function testValidateInvalidRootStructure(): void
     {
         $config = [

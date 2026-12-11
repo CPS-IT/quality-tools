@@ -112,6 +112,12 @@ quality-tools:
         exclude:                    # Additional exclusions for this tool
           - string                  # Exclusion patterns specific to this tool
 
+    composer-normalize:
+      enabled: boolean              # Enable/disable Composer Normalize
+      paths:                        # Tool-specific path overrides
+        scan:                       # Directories containing a composer.json
+          - string                  # Path patterns specific to this tool
+
   # Output Configuration
   output:
     verbosity: string               # "quiet", "normal", "verbose", "debug"
@@ -424,6 +430,29 @@ quality-tools:
         exclude:
           - "*.backup"                        # Exclude backup files
           - "packages/legacy/*"               # Exclude legacy packages
+```
+
+#### Composer Normalize Configuration
+
+| Option    | Type    | Default | Description                           |
+|-----------|---------|---------|---------------------------------------|
+| `enabled` | boolean | true    | Enable/disable Composer Normalize     |
+| `paths`   | object  | {}      | Tool-specific path overrides          |
+
+Without tool-specific paths, `lint:composer` and `fix:composer` check the
+`composer.json` in the project root and a `composer.json` directly inside each
+global scan path. With tool-specific paths, only the `composer.json` files in
+those directories are checked; include `./` to keep the project root.
+
+**Example:**
+```yaml
+quality-tools:
+  tools:
+    composer-normalize:
+      paths:
+        scan:
+          - "./"                              # Project root composer.json
+          - "packages/*"                      # composer.json of each package
 ```
 
 ### Output Section
