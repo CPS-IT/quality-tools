@@ -107,7 +107,14 @@ final readonly class ComposerNormalizeRunner implements ToolRunnerInterface
         $configuration = $this->configLoader->load($projectRoot);
         $paths = $configuration->getResolvedPathsForTool(ToolName::ComposerNormalize->value);
 
-        return $paths !== [] ? $paths : [$projectRoot];
+        // Paths configured for this tool are used as they are
+        if ($configuration->getToolPaths(ToolName::ComposerNormalize->value) !== []) {
+            return $paths;
+        }
+
+        // Otherwise the project's own composer.json is always checked, in
+        // addition to a composer.json directly inside each scan path
+        return array_values(array_unique([$projectRoot, ...$paths]));
     }
 
     /**

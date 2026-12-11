@@ -140,6 +140,9 @@ final class ComposerNormalizeRunnerTest extends TestCase
     #[Test]
     public function runReturnsErrorWhenNoComposerJsonFound(): void
     {
+        $this->configuration->method('getToolPaths')
+            ->with('composer-normalize')
+            ->willReturn(['configured/']);
         $this->configuration->method('getResolvedPathsForTool')
             ->with('composer-normalize')
             ->willReturn(['/nonexistent/path']);
@@ -157,9 +160,52 @@ final class ComposerNormalizeRunnerTest extends TestCase
     }
 
     #[Test]
+    public function runChecksProjectRootComposerJsonInAdditionToScanPaths(): void
+    {
+        $this->configuration->method('getToolPaths')
+            ->with('composer-normalize')
+            ->willReturn([]);
+        $this->configuration->method('getResolvedPathsForTool')
+            ->with('composer-normalize')
+            ->willReturn(['/nonexistent/packages', '/nonexistent/config/system']);
+
+        $checkedFiles = [];
+        $executor = new ProcessExecutor(function (array $command) use (&$checkedFiles): Process {
+            $checkedFiles[] = $command[array_key_last($command)];
+
+            return $this->createMockProcess(0);
+        });
+
+        $runner = new ComposerNormalizeRunner($executor, $this->projectEnv, $this->configLoader);
+        $result = $runner->run(new ToolRunRequest('composer-normalize', dryRun: true), new BufferingOutputCollector());
+
+        self::assertSame(0, $result->exitCode);
+        self::assertSame([$this->packageRoot . '/composer.json'], $checkedFiles);
+    }
+
+    #[Test]
+    public function runDoesNotAddProjectRootWhenToolPathsAreConfigured(): void
+    {
+        $this->configuration->method('getToolPaths')
+            ->with('composer-normalize')
+            ->willReturn(['packages/*']);
+        $this->configuration->method('getResolvedPathsForTool')
+            ->with('composer-normalize')
+            ->willReturn(['/nonexistent/packages/a']);
+
+        $runner = $this->createRunnerWithExitCode(0);
+        $result = $runner->run(new ToolRunRequest('composer-normalize', dryRun: true), new BufferingOutputCollector());
+
+        self::assertSame(1, $result->exitCode);
+    }
+
+    #[Test]
     public function runIteratesOverMultiplePaths(): void
     {
         // Use the package root twice to ensure both iterations find composer.json
+        $this->configuration->method('getToolPaths')
+            ->with('composer-normalize')
+            ->willReturn(['configured/']);
         $this->configuration->method('getResolvedPathsForTool')
             ->with('composer-normalize')
             ->willReturn([$this->packageRoot, $this->packageRoot]);
@@ -183,6 +229,9 @@ final class ComposerNormalizeRunnerTest extends TestCase
     public function runAggregatesExitCodes(): void
     {
         // Use the package root twice
+        $this->configuration->method('getToolPaths')
+            ->with('composer-normalize')
+            ->willReturn(['configured/']);
         $this->configuration->method('getResolvedPathsForTool')
             ->with('composer-normalize')
             ->willReturn([$this->packageRoot, $this->packageRoot]);
