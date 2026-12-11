@@ -6,10 +6,10 @@
 
 declare(strict_types=1);
 
+use Cpsit\QualityTools\Tool\PhpVersionTarget;
 use Rector\Config\RectorConfig;
 use Rector\PostRector\Rector\NameImportingPostRector;
 use Rector\TypeDeclaration\Rector\ClassMethod\AddVoidReturnTypeWhereNoReturnRector;
-use Rector\ValueObject\PhpVersion;
 use Ssch\TYPO3Rector\CodeQuality\General\ExtEmConfRector;
 use Ssch\TYPO3Rector\Configuration\Typo3Option;
 use Ssch\TYPO3Rector\Set\Typo3LevelSetList;
@@ -35,9 +35,13 @@ $scanPaths = [
     $installPath . '/packages',
 ];
 
+// PHP version from project.php_version or tools.rector.php_version, passed by qt;
+// 8.3 when Rector is run directly
+$phpVersion = PhpVersionTarget::fromEnvironment('8.3');
+
 return RectorConfig::configure()
     ->withPaths($scanPaths)
-    ->withPhpVersion(PhpVersion::PHP_83)
+    ->withPhpVersion($phpVersion->toId())
     ->withSets([
         // add Rector Rules/Sets here
         Typo3SetList::CODE_QUALITY,
@@ -50,7 +54,7 @@ return RectorConfig::configure()
         AddVoidReturnTypeWhereNoReturnRector::class,
     ])
     ->withConfiguredRule(ExtEmConfRector::class, [
-        ExtEmConfRector::PHP_VERSION_CONSTRAINT => '8.2.0-8.3.99',
+        ExtEmConfRector::PHP_VERSION_CONSTRAINT => $phpVersion->constraintFrom('8.2.0'),
         ExtEmConfRector::TYPO3_VERSION_CONSTRAINT => '14.0.0-14.99.99',
         ExtEmConfRector::ADDITIONAL_VALUES_TO_BE_REMOVED => [],
     ])
