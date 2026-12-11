@@ -13,6 +13,7 @@ use Cpsit\QualityTools\Tool\Runner\DTO\ToolRunDescription;
 use Cpsit\QualityTools\Tool\Runner\DTO\ToolRunRequest;
 use Cpsit\QualityTools\Tool\Runner\DTO\ToolRunResult;
 use Cpsit\QualityTools\Tool\ToolName;
+use Symfony\Component\Filesystem\Path;
 
 final readonly class PhpStanRunner implements ToolRunnerInterface
 {
@@ -67,7 +68,10 @@ final readonly class PhpStanRunner implements ToolRunnerInterface
         // If multiple paths, create a temporary neon config that includes
         // the base config and overrides paths
         if (\count($targetPaths) > 1) {
-            $temporaryConfigPath = $this->createTemporaryConfig($configPath, $targetPaths);
+            $temporaryConfigPath = $this->createTemporaryConfig(
+                $this->toAbsolutePath($configPath, $projectRoot),
+                $targetPaths,
+            );
         }
 
         $actualConfigPath = $temporaryConfigPath ?? $configPath;
@@ -160,6 +164,19 @@ final readonly class PhpStanRunner implements ToolRunnerInterface
     }
 
     /**
+     * The temporary config lives in the system temp directory, so a relative
+     * path to the base config has to be made absolute to stay resolvable.
+     */
+    private function toAbsolutePath(string $path, string $projectRoot): string
+    {
+        if (Path::isAbsolute($path)) {
+            return $path;
+        }
+
+        return Path::makeAbsolute($path, $projectRoot);
+    }
+
+    /**
      * Create a temporary neon config that includes the base config and overrides paths.
      *
      * @param list<string> $paths
@@ -172,7 +189,8 @@ final readonly class PhpStanRunner implements ToolRunnerInterface
         );
 
         $content = \sprintf(
-            "includes:\n    - %s\n\nparameters:\n    paths:\n%s\n",
+            // "paths!" replaces the paths of the included config instead of merging with them
+            "includes:\n    - %s\n\nparameters:\n    paths!:\n%s\n",
             $baseConfigPath,
             implode("\n", $pathEntries),
         );
