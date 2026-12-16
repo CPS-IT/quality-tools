@@ -392,12 +392,18 @@ precedence.
 
 #### PHPStan Configuration
 
-| Option         | Type    | Default | Description                             |
-|----------------|---------|---------|-----------------------------------------|
-| `enabled`      | boolean | true    | Enable/disable PHPStan                  |
-| `level`        | integer | 6       | Analysis level (0-9, higher = stricter) |
-| `memory_limit` | string  | "1G"    | Memory limit (e.g., "512M", "2G")       |
-| `paths`        | object  | {}      | Tool-specific path overrides            |
+| Option         | Type    | Default    | Description                                       |
+|----------------|---------|------------|---------------------------------------------------|
+| `enabled`      | boolean | true       | Enable/disable PHPStan                            |
+| `level`        | integer | not set    | Analysis level (0-9, higher = stricter)           |
+| `memory_limit` | string  | not set    | Memory limit (e.g., "512M", "2G")                 |
+| `paths`        | object  | {}         | Tool-specific path overrides                      |
+
+`level` and `memory_limit` are passed to PHPStan as `--level` and `--memory-limit`.
+The command line options of `qt lint:phpstan` take precedence. If `level` is not
+set, the level of the PHPStan configuration applies (6 in the shipped
+`config/phpstan.neon`). If `memory_limit` is not set, qt calculates a limit from
+the size of the scanned paths.
 
 **Example:**
 ```yaml

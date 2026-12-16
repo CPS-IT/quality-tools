@@ -18,6 +18,10 @@ use Symfony\Component\Filesystem\Path;
 final readonly class PhpStanRunner implements ToolRunnerInterface
 {
     private const string DEFAULT_CONFIG_FILE = 'phpstan.neon';
+    private const string OPTION_LEVEL = 'level';
+    private const string OPTION_MEMORY_LIMIT = 'memory-limit';
+    private const string CONFIG_LEVEL = 'level';
+    private const string CONFIG_MEMORY_LIMIT = 'memory_limit';
 
     public function __construct(
         private ProcessExecutor $processExecutor,
@@ -38,15 +42,8 @@ final readonly class PhpStanRunner implements ToolRunnerInterface
         $configPath = $this->resolveConfigPath($request);
         $targetPaths = $this->resolveTargetPaths($request, $projectRoot);
 
-        $metrics = null;
-        $memoryLimit = null;
-        if ($this->memoryOptimizer !== null) {
-            $metrics = $this->memoryOptimizer->analyzeAndAggregate($targetPaths);
-            $memoryLimit = $this->memoryOptimizer->calculateMemoryLimit(
-                ToolName::PhpStan->value,
-                $targetPaths,
-            );
-        }
+        $metrics = $this->memoryOptimizer?->analyzeAndAggregate($targetPaths);
+        $memoryLimit = $this->resolveMemoryLimit($request, $this->getToolConfig($projectRoot), $targetPaths);
 
         return new ToolRunDescription(
             toolName: ToolName::PhpStan->value,
@@ -66,8 +63,9 @@ final readonly class PhpStanRunner implements ToolRunnerInterface
         $configPath = $this->resolveConfigPath($request);
         $temporaryConfigPath = null;
 
-        $excludePaths = $this->configLoader->load($projectRoot)
-            ->getResolvedExcludePathsForTool(ToolName::PhpStan->value, $targetPaths);
+        $configuration = $this->configLoader->load($projectRoot);
+        $toolConfig = $configuration->getToolConfig(ToolName::PhpStan->value);
+        $excludePaths = $configuration->getResolvedExcludePathsForTool(ToolName::PhpStan->value, $targetPaths);
 
         // If multiple paths or exclude paths, create a temporary neon config
         // that includes the base config and sets paths and excludePaths
@@ -87,12 +85,12 @@ final readonly class PhpStanRunner implements ToolRunnerInterface
             '--configuration=' . $actualConfigPath,
         ];
 
-        $level = $request->toolOptions['level'] ?? null;
+        $level = $this->resolveLevel($request, $toolConfig);
         if ($level !== null) {
             $command[] = '--level=' . $level;
         }
 
-        $memoryLimit = $this->resolveMemoryLimit($request, $targetPaths);
+        $memoryLimit = $this->resolveMemoryLimit($request, $toolConfig, $targetPaths);
         if ($memoryLimit !== null) {
             $command[] = '--memory-limit=' . $memoryLimit;
         }
@@ -146,14 +144,37 @@ final readonly class PhpStanRunner implements ToolRunnerInterface
     }
 
     /**
-     * Resolve the memory limit: explicit toolOption takes precedence,
-     * otherwise auto-calculate if MemoryOptimizer is available.
-     *
-     * @param list<string> $targetPaths
+     * @return array<string, mixed>
      */
-    private function resolveMemoryLimit(ToolRunRequest $request, array $targetPaths): ?string
+    private function getToolConfig(string $projectRoot): array
     {
-        $explicit = $request->toolOptions['memory-limit'] ?? null;
+        return $this->configLoader->load($projectRoot)->getToolConfig(ToolName::PhpStan->value);
+    }
+
+    /**
+     * Resolve the analysis level: the command line option takes precedence over
+     * tools.phpstan.level. Without either, the level of the neon config applies.
+     *
+     * @param array<string, mixed> $toolConfig
+     */
+    private function resolveLevel(ToolRunRequest $request, array $toolConfig): ?string
+    {
+        $level = $request->toolOptions[self::OPTION_LEVEL] ?? $toolConfig[self::CONFIG_LEVEL] ?? null;
+
+        return $level !== null ? (string) $level : null;
+    }
+
+    /**
+     * Resolve the memory limit: the command line option takes precedence over
+     * tools.phpstan.memory_limit; without either, it is auto-calculated if a
+     * MemoryOptimizer is available.
+     *
+     * @param array<string, mixed> $toolConfig
+     * @param list<string>         $targetPaths
+     */
+    private function resolveMemoryLimit(ToolRunRequest $request, array $toolConfig, array $targetPaths): ?string
+    {
+        $explicit = $request->toolOptions[self::OPTION_MEMORY_LIMIT] ?? $toolConfig[self::CONFIG_MEMORY_LIMIT] ?? null;
         if ($explicit !== null) {
             return (string) $explicit;
         }

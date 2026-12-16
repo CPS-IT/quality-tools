@@ -93,8 +93,9 @@ final class UnifiedConfigurationSimpleTest extends TestCase
         self::assertSame(ConfigurationInterface::DEFAULT_RECTOR_LEVEL, $rectorConfig['level'] ?? null);
 
         $phpstanConfig = $data['quality-tools']['tools']['phpstan'] ?? [];
-        self::assertSame(ConfigurationInterface::DEFAULT_PHPSTAN_LEVEL, $phpstanConfig['level'] ?? null);
-        self::assertSame(ConfigurationInterface::DEFAULT_PHPSTAN_MEMORY_LIMIT, $phpstanConfig['memory_limit'] ?? null);
+        self::assertTrue($phpstanConfig['enabled'] ?? false);
+        self::assertArrayNotHasKey('level', $phpstanConfig);
+        self::assertArrayNotHasKey('memory_limit', $phpstanConfig);
 
         // Test output defaults
         self::assertSame(ConfigurationInterface::DEFAULT_VERBOSITY, $config->getVerbosity());
@@ -182,8 +183,6 @@ final class UnifiedConfigurationSimpleTest extends TestCase
                 'inputConfig' => [],
                 'expectedConfig' => [
                     'enabled' => true,
-                    'level' => 6,
-                    'memory_limit' => '1G',
                 ],
                 'expectedEnabled' => true,
             ],

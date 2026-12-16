@@ -70,10 +70,11 @@ interface ConfigurationInterface
                     'level' => self::DEFAULT_FRACTOR_LEVEL,
                     'indentation' => self::DEFAULT_FRACTOR_INDENTATION,
                 ],
+                // No level and memory_limit defaults: when set, they are passed to PHPStan
+                // and would override the level of a project's own phpstan.neon and the
+                // calculated memory limit.
                 'phpstan' => [
                     'enabled' => true,
-                    'level' => self::DEFAULT_PHPSTAN_LEVEL,
-                    'memory_limit' => self::DEFAULT_PHPSTAN_MEMORY_LIMIT,
                 ],
                 'php-cs-fixer' => [
                     'enabled' => true,
