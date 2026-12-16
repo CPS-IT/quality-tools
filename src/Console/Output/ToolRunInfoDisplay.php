@@ -108,9 +108,10 @@ final readonly class ToolRunInfoDisplay
         }
 
         $output->writeln(\sprintf('  Progress indicator: %s', $profile['progressIndicator'] ? 'enabled' : 'disabled'));
+        // The runner's memory limit includes configured and command line values
         $output->writeln(\sprintf(
             '  Tool-specific memory: %s',
-            $this->memoryCalculator->calculateOptimalMemoryForTool($metrics, $toolName),
+            $description->memoryLimit ?? $this->memoryCalculator->calculateOptimalMemoryForTool($metrics, $toolName),
         ));
 
         if (!empty($profile['recommendations'])) {

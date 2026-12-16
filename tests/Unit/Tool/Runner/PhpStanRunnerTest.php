@@ -151,6 +151,90 @@ final class PhpStanRunnerTest extends TestCase
     }
 
     #[Test]
+    public function runPassesLevelFromToolConfiguration(): void
+    {
+        $this->configuration->method('getResolvedPathsForTool')->willReturn([]);
+        $this->configuration->method('getToolConfig')->with('phpstan')->willReturn(['level' => 8]);
+
+        $capturedCommand = null;
+        $runner = $this->createRunnerCapturingCommand($capturedCommand);
+
+        $runner->run(new ToolRunRequest('phpstan', dryRun: false), new BufferingOutputCollector());
+
+        self::assertIsArray($capturedCommand);
+        self::assertContains('--level=8', $capturedCommand);
+    }
+
+    #[Test]
+    public function runLevelOptionTakesPrecedenceOverToolConfiguration(): void
+    {
+        $this->configuration->method('getResolvedPathsForTool')->willReturn([]);
+        $this->configuration->method('getToolConfig')->with('phpstan')->willReturn(['level' => 8]);
+
+        $capturedCommand = null;
+        $runner = $this->createRunnerCapturingCommand($capturedCommand);
+        $request = new ToolRunRequest('phpstan', dryRun: false, toolOptions: ['level' => '3']);
+
+        $runner->run($request, new BufferingOutputCollector());
+
+        self::assertIsArray($capturedCommand);
+        self::assertContains('--level=3', $capturedCommand);
+        self::assertNotContains('--level=8', $capturedCommand);
+    }
+
+    #[Test]
+    public function runPassesMemoryLimitFromToolConfiguration(): void
+    {
+        $this->configuration->method('getResolvedPathsForTool')->willReturn([]);
+        $this->configuration->method('getToolConfig')->with('phpstan')->willReturn(['memory_limit' => '768M']);
+
+        $memoryOptimizer = new MemoryOptimizer(new ProjectAnalyzer(), new MemoryCalculator());
+        $capturedCommand = null;
+        $executor = $this->createCapturingExecutor($capturedCommand);
+        $runner = new PhpStanRunner($executor, $this->projectEnv, $this->configLoader, $memoryOptimizer);
+
+        $runner->run(new ToolRunRequest('phpstan', dryRun: false), new BufferingOutputCollector());
+
+        self::assertIsArray($capturedCommand);
+        $memoryArgs = array_values(array_filter(
+            $capturedCommand,
+            static fn (string $arg): bool => str_starts_with($arg, '--memory-limit='),
+        ));
+        self::assertSame(['--memory-limit=768M'], $memoryArgs);
+    }
+
+    #[Test]
+    public function runMemoryLimitOptionTakesPrecedenceOverToolConfiguration(): void
+    {
+        $this->configuration->method('getResolvedPathsForTool')->willReturn([]);
+        $this->configuration->method('getToolConfig')->with('phpstan')->willReturn(['memory_limit' => '768M']);
+
+        $capturedCommand = null;
+        $runner = $this->createRunnerCapturingCommand($capturedCommand);
+        $request = new ToolRunRequest('phpstan', dryRun: false, toolOptions: ['memory-limit' => '2G']);
+
+        $runner->run($request, new BufferingOutputCollector());
+
+        self::assertIsArray($capturedCommand);
+        self::assertContains('--memory-limit=2G', $capturedCommand);
+        self::assertNotContains('--memory-limit=768M', $capturedCommand);
+    }
+
+    #[Test]
+    public function describeReportsMemoryLimitFromToolConfiguration(): void
+    {
+        $this->configuration->method('getResolvedPathsForTool')->willReturn([]);
+        $this->configuration->method('getToolConfig')->with('phpstan')->willReturn(['memory_limit' => '768M']);
+
+        $memoryOptimizer = new MemoryOptimizer(new ProjectAnalyzer(), new MemoryCalculator());
+        $runner = new PhpStanRunner($this->createMockExecutor(), $this->projectEnv, $this->configLoader, $memoryOptimizer);
+
+        $description = $runner->describe(new ToolRunRequest('phpstan', dryRun: false));
+
+        self::assertSame('768M', $description->memoryLimit);
+    }
+
+    #[Test]
     public function runPassesMemoryLimitOption(): void
     {
         $this->configuration->method('getResolvedPathsForTool')
