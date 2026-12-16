@@ -11,6 +11,16 @@
   ],
   "packageRules": [
     {
+      "description": "This package is installed into projects: widen require ranges instead of replacing them, so it does not force downgrades there. PHP is excluded and changed by hand.",
+      "matchDepTypes": [
+        "require"
+      ],
+      "matchDepNames": [
+        "!php"
+      ],
+      "rangeStrategy": "widen"
+    },
+    {
       "description": "No major updates on the 13.x support branch (bugfixes only, see ADR-0006)",
       "matchBaseBranches": [
         "13.x"
