@@ -23,10 +23,6 @@ ConfigurationValidator
 - Validates configuration against JSON Schema
 - Provides detailed error reporting
 
-ConfigurationBuilder
-- Builds tool-specific configurations (Rector, Fractor, etc.)
-- Resolves paths using PathResolutionService
-
 ValidationResult
 - Contains validation results and error messages
 ```
@@ -538,39 +534,6 @@ if (!$result->isValid()) {
 }
 ```
 
-### ConfigurationBuilder Class
-
-**Location:** `src/Configuration/ConfigurationBuilder.php`
-
-Builds tool-specific configurations based on resolved paths and project settings.
-
-#### Constructor
-
-```php
-public function __construct(ConfigurationInterface $configuration)
-```
-
-#### Methods
-
-```php
-public function buildRectorConfiguration(): array
-```
-Builds Rector configuration with resolved paths.
-
-**Returns:** array with keys: `paths`, `project_root`, `php_version`, etc.
-
----
-
-```php
-public function generateConfigurationFileContent(string $tool): string
-```
-Generates the content for a tool-specific configuration file.
-
-**Parameters:**
-- `$tool` (string): Tool name (rector, fractor)
-
-**Returns:** string - PHP configuration file content
-
 ### ValidationResult Class
 
 **Location:** `src/Configuration/ValidationResult.php`
@@ -669,21 +632,16 @@ if (!$result->isValid()) {
 }
 ```
 
-### Building Tool Configurations
+### Reading Tool Settings
 
 ```php
-use Cpsit\QualityTools\Configuration\ConfigurationBuilder;
-
 $config = $loader->load('/path/to/project');
-$builder = new ConfigurationBuilder($config);
 
-// Build Rector configuration with resolved paths
-$rectorConfig = $builder->buildRectorConfiguration();
-// Returns: ['paths' => [...], 'project_root' => '...', 'php_version' => '8.3']
+// Absolute scan paths for a tool (tools.<tool>.paths.scan or the global paths.scan)
+$rectorPaths = $config->getResolvedPathsForTool('rector');
 
-// Generate configuration file content
-$rectorContent = $builder->generateConfigurationFileContent('rector');
-$fractorContent = $builder->generateConfigurationFileContent('fractor');
+// Tool settings from .quality-tools.yaml, merged with the package defaults
+$rectorSettings = $config->getToolConfig('rector');
 ```
 
 ### Environment Variable Handling

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Cpsit\QualityTools\Tests\Integration\Utility;
 
-use Cpsit\QualityTools\Configuration\ConfigurationBuilder;
 use Cpsit\QualityTools\Configuration\ConfigurationLoader;
 use Cpsit\QualityTools\Configuration\ConfigurationValidator;
 use Cpsit\QualityTools\Service\FilesystemService;
@@ -111,7 +110,7 @@ final class PathScanningIntegrationTest extends TestCase
         $this->markTestSkipped('PathResolutionService tool-specific path handling differs from SimpleConfiguration');
     }
 
-    public function testConfigurationBuilderWithResolvedPaths(): void
+    public function testResolvedPathsContainConfiguredDirectories(): void
     {
         mkdir($this->tempProjectRoot . '/packages', 0o777, true);
         mkdir($this->tempProjectRoot . '/src', 0o777, true);
@@ -129,15 +128,13 @@ final class PathScanningIntegrationTest extends TestCase
         file_put_contents($this->tempProjectRoot . '/.quality-tools.yaml', $configContent);
 
         $config = $this->loader->load($this->tempProjectRoot);
-        $builder = new ConfigurationBuilder($config);
 
-        $rectorConfig = $builder->buildRectorConfiguration();
+        $paths = $config->getResolvedPathsForTool('rector');
 
-        self::assertArrayHasKey('paths', $rectorConfig);
-        self::assertContains(realpath($this->tempProjectRoot . '/packages'), $rectorConfig['paths']);
-        self::assertContains(realpath($this->tempProjectRoot . '/src'), $rectorConfig['paths']);
+        self::assertContains(realpath($this->tempProjectRoot . '/packages'), $paths);
+        self::assertContains(realpath($this->tempProjectRoot . '/src'), $paths);
 
-        self::assertEquals($this->tempProjectRoot, $rectorConfig['project_root']);
+        self::assertEquals($this->tempProjectRoot, $config->getProjectRoot());
     }
 
     public function testPathScanningDebugInfo(): void
@@ -195,29 +192,5 @@ final class PathScanningIntegrationTest extends TestCase
 
         self::assertContains($expectedPackagesPath, $paths);
         self::assertContains($expectedConfigPath, $paths);
-    }
-
-    public function testConfigurationGeneratesValidFiles(): void
-    {
-        mkdir($this->tempProjectRoot . '/packages', 0o777, true);
-
-        $configContent = <<<YAML
-            quality-tools:
-              project:
-                name: "file-generation-test"
-                php_version: "8.3"
-            YAML;
-        file_put_contents($this->tempProjectRoot . '/.quality-tools.yaml', $configContent);
-
-        $config = $this->loader->load($this->tempProjectRoot);
-        $builder = new ConfigurationBuilder($config);
-
-        $rectorContent = $builder->generateConfigurationFileContent('rector');
-        $fractorContent = $builder->generateConfigurationFileContent('fractor');
-
-        self::assertIsString($rectorContent);
-        self::assertIsString($fractorContent);
-        self::assertStringContainsString('RectorConfig::configure()', $rectorContent);
-        self::assertStringContainsString('FractorConfiguration::configure()', $fractorContent);
     }
 }
