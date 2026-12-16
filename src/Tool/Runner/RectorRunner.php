@@ -10,6 +10,7 @@ use Cpsit\QualityTools\Messaging\OutputCollectorInterface;
 use Cpsit\QualityTools\Service\MemoryOptimizer;
 use Cpsit\QualityTools\Service\ProcessExecutor;
 use Cpsit\QualityTools\Service\ProjectEnvironment;
+use Cpsit\QualityTools\Tool\PhpVersionTarget;
 use Cpsit\QualityTools\Tool\Runner\DTO\ToolRunDescription;
 use Cpsit\QualityTools\Tool\Runner\DTO\ToolRunRequest;
 use Cpsit\QualityTools\Tool\Runner\DTO\ToolRunResult;
@@ -80,10 +81,13 @@ final readonly class RectorRunner implements ToolRunnerInterface
 
         $command = $this->applyMemoryLimit($command, $targetPaths);
 
+        $environment = $_SERVER;
+        $environment[PhpVersionTarget::ENVIRONMENT_VARIABLE] = $this->resolvePhpVersion($projectRoot);
+
         $exitCode = $this->processExecutor->executeWithCollector(
             $command,
             $projectRoot,
-            $_SERVER,
+            $environment,
             $collector,
         );
 
@@ -135,6 +139,20 @@ final readonly class RectorRunner implements ToolRunnerInterface
         }
 
         return $packageConfigDir . '/' . self::DEFAULT_CONFIG_FILE;
+    }
+
+    /**
+     * PHP version for the shipped Rector configurations: tools.rector.php_version,
+     * falling back to project.php_version.
+     */
+    private function resolvePhpVersion(string $projectRoot): string
+    {
+        $configuration = $this->configLoader->load($projectRoot);
+        $rectorVersion = $configuration->getToolConfig(ToolName::Rector->value)['php_version'] ?? null;
+
+        return \is_string($rectorVersion) && $rectorVersion !== ''
+            ? $rectorVersion
+            : $configuration->getProjectPhpVersion();
     }
 
     /**
