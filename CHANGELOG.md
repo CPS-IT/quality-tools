@@ -31,6 +31,7 @@ See [ADR-0006](docs/architecture/0006-typo3-aligned-trunk-based-versioning.md) f
 - `tools.phpstan.level` and `tools.phpstan.memory_limit` from `.quality-tools.yaml` are now passed to PHPStan; `--level` and `--memory-limit` on the command line take precedence. Without either, the level of the PHPStan config and the calculated memory limit apply as before; the package no longer adds a default level 6 and memory limit 1G to the merged configuration. Note: a `.quality-tools.yaml` created by `qt config:init` sets both keys, which now override the level of a project's own `phpstan.neon` (GL#56)
 - The verbose output (`-v`) shows the memory limit that is passed to the tool instead of always showing the calculated estimate (GL#56)
 - If qt passes no paths to PHPStan, the memory estimate now counts the files in `parameters.paths` of the PHPStan configuration (read with `phpstan dump-parameters`); before, it counted no files and used the limit for an empty project (GL#57)
+- Vendor namespace entries in `paths.scan` (e.g. `cpsit/*`, `cpsit/*/Classes`) now resolve in the vendor directory; before, they were treated as paths relative to the project root and matched nothing. Scan and exclude entries starting with `vendor/` now follow a custom composer `vendor-dir` such as `app/vendor` (GL#59)
 
 ### Added
 - Schema entry `tools.composer-normalize` (`enabled`, `paths`); `paths.scan` there replaces the directories searched for `composer.json` files (GL#49)

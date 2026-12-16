@@ -16,6 +16,8 @@ use Cpsit\QualityTools\Utility\VendorDirectoryDetector;
  */
 final class PathResolutionService
 {
+    private const string VENDOR_PREFIX_ENTRY = 'vendor';
+
     private ?string $vendorPath = null;
     private ?PathScanner $pathScanner = null;
 
@@ -101,6 +103,7 @@ final class PathResolutionService
         $toolExcludes = $data['quality-tools']['tools'][$tool]['paths']['exclude'] ?? [];
         $entries = [...$this->getExcludePaths($data), ...array_map($this->normalizePath(...), $toolExcludes)];
         $root = rtrim(realpath($projectRoot) ?: $projectRoot, '/');
+        $vendorPath = $this->getRealVendorPath($projectRoot);
 
         $resolved = [];
         foreach ($entries as $entry) {
@@ -109,7 +112,7 @@ final class PathResolutionService
                 continue;
             }
 
-            $absolute = str_starts_with($entry, '/') ? $entry : $root . '/' . $entry;
+            $absolute = $this->toAbsoluteExcludeEntry($entry, $root, $vendorPath);
 
             if (strpbrk($entry, '*?[') !== false) {
                 $resolved[] = $absolute;
@@ -123,6 +126,37 @@ final class PathResolutionService
         }
 
         return array_values(array_unique($resolved));
+    }
+
+    /**
+     * Entries starting with vendor/ are resolved in the detected vendor
+     * directory, like the scan paths; all others relative to the project root.
+     */
+    private function toAbsoluteExcludeEntry(string $entry, string $root, ?string $vendorPath): string
+    {
+        if (str_starts_with($entry, '/')) {
+            return $entry;
+        }
+
+        if ($vendorPath !== null && ($entry === self::VENDOR_PREFIX_ENTRY || str_starts_with($entry, self::VENDOR_PREFIX_ENTRY . '/'))) {
+            return $vendorPath . substr($entry, \strlen(self::VENDOR_PREFIX_ENTRY));
+        }
+
+        return $root . '/' . $entry;
+    }
+
+    /**
+     * The detected vendor directory without symlinks, so that it matches the
+     * resolved scan paths; null if no vendor directory is found.
+     */
+    private function getRealVendorPath(string $projectRoot): ?string
+    {
+        $vendorPath = $this->getVendorPath($projectRoot);
+        if ($vendorPath === null) {
+            return null;
+        }
+
+        return rtrim(realpath($vendorPath) ?: $vendorPath, '/');
     }
 
     /**
@@ -217,7 +251,12 @@ final class PathResolutionService
      */
     private function getPathScanner(string $projectRoot): PathScanner
     {
-        $this->pathScanner ??= new PathScanner($projectRoot);
+        if ($this->pathScanner === null) {
+            $this->pathScanner = new PathScanner($projectRoot);
+            // Lets vendor namespace entries (cpsit/*) and entries starting with
+            // vendor/ resolve in the vendor directory composer actually uses
+            $this->pathScanner->setVendorPath($this->getRealVendorPath($projectRoot));
+        }
 
         return $this->pathScanner;
     }

@@ -214,12 +214,17 @@ Use `vendor/bin/qt config:show` to see the resulting scan paths.
 
 1. **Direct Paths**: Simple directory paths (e.g., `"src/"`, `"app/Classes/"`), scanned recursively
 2. **Glob Patterns**: Wildcard patterns (e.g., `"packages/*/Classes"`, `"packages/*/composer.json"`); `**` is not recursive, see [How Scan Paths Are Resolved](#how-scan-paths-are-resolved)
-3. **Vendor Packages**: Glob patterns below `vendor/` (e.g., `"vendor/cpsit/*/Classes"`)
+3. **Vendor Packages**: Entries starting with `vendor/` (e.g., `"vendor/cpsit/*/Classes"`), or vendor
+   namespace entries without the prefix (e.g., `"cpsit/*"`, `"cpsit/*/Classes"`). Both are resolved in
+   the vendor directory of the project, also if composer.json sets another `vendor-dir`
+   (e.g. `app/vendor`). A namespace entry applies if that namespace exists in the vendor directory;
+   it then takes precedence over a project directory of the same name
 4. **Exclusion Patterns**: Entries of `paths.exclude` (e.g., `"packages/legacy/"`, `"packages/*/Tests/"`)
 
 #### How Exclude Paths Are Applied
 
-- Exclude entries are relative to the project root. `Tests/` excludes
+- Exclude entries are relative to the project root; entries starting with
+  `vendor/` are relative to the vendor directory, like the scan paths. `Tests/` excludes
   `<project root>/Tests` only, not `Tests/` folders inside packages. To exclude
   those, use a pattern such as `packages/*/Tests/`.
 - Entries with `*`, `?` or `[` are fnmatch patterns; other entries are skipped

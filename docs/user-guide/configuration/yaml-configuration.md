@@ -221,16 +221,18 @@ quality-tools:
 `**` is not recursive in `glob()`: it matches like a single `*`. To scan a directory recursively, list the directory itself (`src/`). A pattern that matches nothing is ignored and a warning names it.
 
 #### 3. Vendor Packages
-Vendor packages are scanned with glob patterns that start with `vendor/`:
+Vendor packages are scanned with entries that start with `vendor/`, or with vendor namespace entries without the prefix:
 ```yaml
 quality-tools:
   paths:
     scan:
       - "vendor/cpsit/*/Classes"        # Classes/ of the CPSIT vendor packages
-      - "vendor/mycompany/*/src"        # Custom vendor namespace
+      - "mycompany/*/src"               # Same as "vendor/mycompany/*/src"
 ```
 
-The default `vendor/` entry of `paths.exclude` does not remove scan paths below `vendor/`.
+Both forms are resolved in the vendor directory of the project, also if composer.json sets another `vendor-dir` such as `app/vendor`. A namespace entry (`mycompany/*`) applies only if `mycompany` exists in the vendor directory; it then takes precedence over a project directory of the same name.
+
+The default `vendor/` entry of `paths.exclude` does not remove scan paths in the vendor directory.
 
 #### 4. Exclusion Patterns
 Use `paths.exclude` for exclusions. Entries are relative to the project root:
