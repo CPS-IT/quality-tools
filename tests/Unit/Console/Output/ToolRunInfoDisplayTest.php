@@ -8,6 +8,7 @@ use Cpsit\QualityTools\Console\Output\ToolRunInfoDisplay;
 use Cpsit\QualityTools\Messaging\Message;
 use Cpsit\QualityTools\Tool\Runner\DTO\ToolRunDescription;
 use Cpsit\QualityTools\Utility\MemoryCalculator;
+use Cpsit\QualityTools\Utility\ProjectMetrics;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -48,5 +49,22 @@ final class ToolRunInfoDisplayTest extends TestCase
         (new ToolRunInfoDisplay(new MemoryCalculator()))->display($description, $output);
 
         self::assertStringNotContainsString('Warning:', $output->fetch());
+    }
+
+    #[Test]
+    public function displayShowsMemoryLimitOfTheRunner(): void
+    {
+        $description = new ToolRunDescription(
+            toolName: 'phpstan',
+            configPath: '/config/phpstan.neon',
+            targetPaths: ['/project/packages/a'],
+            metrics: new ProjectMetrics(['php' => ['fileCount' => 1, 'lineCount' => 3]]),
+            memoryLimit: '768M',
+        );
+        $output = new BufferedOutput();
+
+        (new ToolRunInfoDisplay(new MemoryCalculator()))->display($description, $output);
+
+        self::assertStringContainsString('Tool-specific memory: 768M', $output->fetch());
     }
 }
