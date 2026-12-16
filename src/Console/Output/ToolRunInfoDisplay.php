@@ -26,10 +26,18 @@ final readonly class ToolRunInfoDisplay
         OutputInterface $output,
         bool $optimizationDisabled = false,
     ): void {
+        $this->displayWarnings($description, $output);
         $this->displayTargetPaths($description, $output);
         $this->displayProjectAnalysis($description, $output);
         $this->displayOptimizationProfile($description, $output, $optimizationDisabled);
         $output->writeln('');
+    }
+
+    private function displayWarnings(ToolRunDescription $description, OutputInterface $output): void
+    {
+        foreach ($description->warnings as $warning) {
+            $output->writeln(\sprintf('<comment>Warning: %s</comment>', $warning->text));
+        }
     }
 
     private function displayTargetPaths(ToolRunDescription $description, OutputInterface $output): void

@@ -53,6 +53,7 @@ final readonly class FractorRunner implements ToolRunnerInterface
             targetPaths: $targetPaths,
             metrics: $metrics,
             memoryLimit: $memoryLimit,
+            warnings: ScanPathWarnings::collect($this->configLoader, $projectRoot, $request),
         );
     }
 

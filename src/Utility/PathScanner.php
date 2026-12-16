@@ -17,9 +17,15 @@ use Symfony\Component\Filesystem\Filesystem;
  */
 final class PathScanner
 {
+    /** Characters with a special meaning in glob() patterns, including GLOB_BRACE */
+    private const array GLOB_META_CHARACTERS = ['\\', '*', '?', '[', ']', '{', '}'];
+
     private readonly string $projectRoot;
     private ?string $vendorPath = null;
     private array $resolvedPathsCache = [];
+
+    /** @var array<string, list<string>> */
+    private array $unmatchedPatternsCache = [];
 
     public function __construct(
         string $projectRoot,
@@ -31,7 +37,7 @@ final class PathScanner
     public function setVendorPath(?string $vendorPath): void
     {
         $this->vendorPath = $vendorPath;
-        $this->resolvedPathsCache = []; // Clear cache when a vendor path changes
+        $this->clearCache(); // Clear cache when a vendor path changes
     }
 
     /**
@@ -70,10 +76,17 @@ final class PathScanner
         // Resolve all inclusion patterns and track explicit vendor paths
         $resolvedPaths = [];
         $explicitVendorPaths = [];
+        $unmatchedPatterns = [];
 
         foreach ($includePatterns as $pattern) {
             $paths = $this->resolvePattern($pattern);
             $resolvedPaths = array_merge($resolvedPaths, $paths);
+
+            // A glob pattern without any match is dropped; remember it, so
+            // that callers can report it
+            if ($paths === [] && $this->containsGlobCharacters($pattern)) {
+                $unmatchedPatterns[] = $pattern;
+            }
 
             // Track paths that came from vendor namespace patterns or explicit vendor patterns
             if ($this->isVendorNamespacePattern($pattern) || $this->isExplicitVendorPattern($pattern)) {
@@ -94,8 +107,24 @@ final class PathScanner
         sort($resolvedPaths);
 
         $this->resolvedPathsCache[$cacheKey] = $resolvedPaths;
+        $this->unmatchedPatternsCache[$cacheKey] = $unmatchedPatterns;
 
         return $resolvedPaths;
+    }
+
+    /**
+     * Return the glob patterns that match no existing path.
+     *
+     * Exclusion patterns and plain directory paths are never reported:
+     * a missing directory entry is dropped without notice.
+     *
+     * @return list<string>
+     */
+    public function getUnmatchedPatterns(array $pathPatterns): array
+    {
+        $this->resolvePaths($pathPatterns);
+
+        return $this->unmatchedPatternsCache[$this->generateCacheKey($pathPatterns, $this->vendorPath ?? '')] ?? [];
     }
 
     /**
@@ -259,6 +288,9 @@ final class PathScanner
 
     /**
      * Build an absolute pattern for glob operations (without realpath normalization).
+     *
+     * The project root and the vendor path are literal paths: glob characters
+     * in them are escaped, so that only the configured pattern is expanded.
      */
     private function buildAbsolutePattern(string $pattern): string
     {
@@ -269,10 +301,25 @@ final class PathScanner
 
         // Handle vendor/ prefix for vendor namespace resolution
         if ($this->vendorPath !== null && str_starts_with($pattern, 'vendor/')) {
-            return $this->vendorPath . '/' . substr($pattern, 7);
+            return $this->escapeGlobCharacters($this->vendorPath) . '/' . substr($pattern, 7);
         }
 
-        return $this->projectRoot . '/' . ltrim($pattern, '/');
+        return $this->escapeGlobCharacters($this->projectRoot) . '/' . ltrim($pattern, '/');
+    }
+
+    /**
+     * Escape glob characters in a literal path.
+     *
+     * glob() treats a backslash as escape character on systems with "/" as
+     * directory separator only; elsewhere the path is returned unchanged.
+     */
+    private function escapeGlobCharacters(string $path): string
+    {
+        if (DIRECTORY_SEPARATOR !== '/') {
+            return $path;
+        }
+
+        return addcslashes($path, implode('', self::GLOB_META_CHARACTERS));
     }
 
     /**
@@ -409,5 +456,6 @@ final class PathScanner
     public function clearCache(): void
     {
         $this->resolvedPathsCache = [];
+        $this->unmatchedPatternsCache = [];
     }
 }

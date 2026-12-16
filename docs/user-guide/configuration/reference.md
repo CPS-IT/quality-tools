@@ -174,6 +174,21 @@ The `paths` section defines which directories to scan and exclude during analysi
 - `tools.<tool>.paths.scan` replaces the global scan paths for that tool only.
 - Paths are resolved relative to the project root. Paths that do not exist are
   skipped.
+- A directory entry (for example `packages/`) means everything below that
+  directory, recursively, for all tools.
+- A glob entry (for example `packages/*/` or `packages/*/composer.json`) selects
+  the matching directories or files. Each match is then handled like a
+  directory or file entry. This applies to `paths.scan` and to
+  `tools.<tool>.paths.scan` alike.
+- Neither form adds the project root itself.
+- A glob entry that matches nothing is ignored, and the command prints a
+  warning naming the pattern, for example
+  `Warning: Scan path pattern "src/*/" matches no file or directory and is ignored.`
+  A directory entry that does not exist is skipped without a warning.
+- Glob patterns are expanded with PHP `glob()`. `**` is not recursive: it
+  matches like a single `*`, so `src/**/*.php` matches only PHP files exactly
+  one directory below `src/`. To scan a directory recursively, use the
+  directory entry (`src/`).
 - `paths.exclude` is combined with the default exclude paths, it does not
   replace them.
 
@@ -205,8 +220,8 @@ Use `vendor/bin/qt config:show` to see the resulting scan paths.
 
 **Path Pattern Types:**
 
-1. **Direct Paths**: Simple directory paths (e.g., `"src/"`, `"app/Classes/"`)
-2. **Glob Patterns**: Wildcard patterns (e.g., `"src/**/*.php"`, `"packages/*/Classes"`)
+1. **Direct Paths**: Simple directory paths (e.g., `"src/"`, `"app/Classes/"`), scanned recursively
+2. **Glob Patterns**: Wildcard patterns (e.g., `"packages/*/Classes"`, `"packages/*/composer.json"`); `**` is not recursive, see [How Scan Paths Are Resolved](#how-scan-paths-are-resolved)
 3. **Vendor Namespaces**: Vendor package patterns (e.g., `"cpsit/*"`, `"fr/*/Classes"`)
 4. **Exclusion Patterns**: Patterns to exclude (e.g., `"packages/legacy/*"`, `"*/Tests/"`)
 
