@@ -197,6 +197,12 @@
           "description": "Enable or disable Fractor",
           "default": true
         },
+        "level": {
+          "type": "string",
+          "description": "Fractor level configuration (TYPO3 version of the rule set)",
+          "enum": ["typo3-13", "typo3-14"],
+          "default": "typo3-14"
+        },
         "indentation": {
           "type": "integer",
           "description": "Indentation spaces for TypoScript",

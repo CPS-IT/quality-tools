@@ -65,6 +65,52 @@ final class FractorRunnerTest extends TestCase
     }
 
     #[Test]
+    public function runSelectsTypo3V13ConfigWhenLevelIsTypo3V13(): void
+    {
+        $capturedCommand = null;
+        $runner = $this->createRunnerCapturingCommandWithLevel('typo3-13', $capturedCommand);
+        $runner->run(new ToolRunRequest('fractor', dryRun: false), new BufferingOutputCollector());
+
+        self::assertIsArray($capturedCommand);
+        self::assertStringEndsWith('/config/fractor-typo3-13.php', $capturedCommand[2]);
+    }
+
+    #[Test]
+    public function runSelectsTypo3V14ConfigWhenLevelIsTypo3V14(): void
+    {
+        $capturedCommand = null;
+        $runner = $this->createRunnerCapturingCommandWithLevel('typo3-14', $capturedCommand);
+        $runner->run(new ToolRunRequest('fractor', dryRun: false), new BufferingOutputCollector());
+
+        self::assertIsArray($capturedCommand);
+        self::assertStringEndsWith('/config/fractor-typo3-14.php', $capturedCommand[2]);
+    }
+
+    #[Test]
+    public function runFallsBackToDefaultLevelConfigWhenLevelIsInvalid(): void
+    {
+        $capturedCommand = null;
+        $runner = $this->createRunnerCapturingCommandWithLevel('typo3-12', $capturedCommand);
+        $runner->run(new ToolRunRequest('fractor', dryRun: false), new BufferingOutputCollector());
+
+        self::assertIsArray($capturedCommand);
+        self::assertStringEndsWith(
+            '/config/fractor-' . ConfigurationInterface::DEFAULT_FRACTOR_LEVEL . '.php',
+            $capturedCommand[2],
+        );
+    }
+
+    #[Test]
+    public function versionedConfigsTargetTheirTypo3Version(): void
+    {
+        $configDir = $this->packageRoot . '/config';
+
+        self::assertStringContainsString('Typo3LevelSetList::UP_TO_TYPO3_13', (string) file_get_contents($configDir . '/fractor-typo3-13.php'));
+        self::assertStringContainsString('Typo3LevelSetList::UP_TO_TYPO3_14', (string) file_get_contents($configDir . '/fractor-typo3-14.php'));
+        self::assertStringContainsString("require __DIR__ . '/fractor-typo3-14.php'", (string) file_get_contents($configDir . '/fractor.php'));
+    }
+
+    #[Test]
     public function runBuildsCorrectCommand(): void
     {
         $capturedCommand = null;
@@ -77,7 +123,7 @@ final class FractorRunnerTest extends TestCase
         self::assertStringEndsWith('/fractor', $capturedCommand[0]);
         self::assertSame('process', $capturedCommand[1]);
         self::assertStringStartsWith('--config=', $capturedCommand[2]);
-        self::assertStringEndsWith('/config/fractor.php', $capturedCommand[2]);
+        self::assertStringEndsWith('/config/fractor-typo3-14.php', $capturedCommand[2]);
     }
 
     #[Test]
@@ -240,6 +286,21 @@ final class FractorRunnerTest extends TestCase
         $result = $runner->run($request, new BufferingOutputCollector());
 
         self::assertSame(3, $result->exitCode);
+    }
+
+    /**
+     * @param list<string>|null $capturedCommand
+     */
+    private function createRunnerCapturingCommandWithLevel(string $level, ?array &$capturedCommand): FractorRunner
+    {
+        $configuration = $this->createMock(ConfigurationInterface::class);
+        $configuration->method('getToolConfig')->with('fractor')->willReturn(['level' => $level]);
+        $configuration->method('getResolvedPathsForTool')->willReturn([]);
+
+        $configLoader = $this->createMock(ConfigurationLoaderInterface::class);
+        $configLoader->method('load')->willReturn($configuration);
+
+        return new FractorRunner($this->createCapturingExecutor($capturedCommand), $this->projectEnv, $configLoader);
     }
 
     private function createRunner(?ProcessExecutor $executor = null): FractorRunner
