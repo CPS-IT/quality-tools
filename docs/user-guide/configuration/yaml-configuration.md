@@ -161,6 +161,11 @@ The configuration system merges settings from multiple sources in this order:
 3. **Project Config** (`.quality-tools.yaml` in project root)
 4. **CLI Overrides** (command-line options)
 
+Scan paths are an exception to merging with the package defaults: as soon as
+your configuration sets `paths.scan`, the default scan paths (`packages/`,
+`config/system/`) are no longer used. See
+[How Scan Paths Are Resolved](reference.md#how-scan-paths-are-resolved).
+
 ### Example: Global User Configuration
 
 Create `~/.quality-tools.yaml` to set defaults for all your projects:

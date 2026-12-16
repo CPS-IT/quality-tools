@@ -483,4 +483,76 @@ final class ConfigurationMergerTest extends TestCase
         // Should have conflicts for rector.level and phpstan.level
         $this->assertGreaterThan(0, \count($conflicts));
     }
+
+    public function testUserScanPathsReplacePackageDefaultScanPaths(): void
+    {
+        $configurations = [
+            [
+                'source' => 'package_defaults',
+                'precedence' => 8,
+                'data' => [
+                    'quality-tools' => [
+                        'paths' => [
+                            'scan' => ['packages/', 'config/system/'],
+                            'exclude' => ['vendor/', 'Tests/'],
+                        ],
+                    ],
+                ],
+            ],
+            [
+                'source' => 'project_root',
+                'precedence' => 2,
+                'data' => [
+                    'quality-tools' => [
+                        'paths' => [
+                            'scan' => ['packages/a/', 'packages/b/'],
+                            'exclude' => ['packages/legacy/'],
+                        ],
+                    ],
+                ],
+            ],
+        ];
+
+        $result = $this->merger->mergeConfigurations($configurations);
+        $paths = $result['data']['quality-tools']['paths'];
+
+        self::assertSame(['packages/a/', 'packages/b/'], $paths['scan']);
+        self::assertSame('project_root', $result['source_map']['quality-tools.paths.scan']);
+
+        $exclude = $paths['exclude'];
+        sort($exclude);
+        self::assertSame(['Tests/', 'packages/legacy/', 'vendor/'], $exclude);
+    }
+
+    public function testPackageDefaultScanPathsAreKeptWithoutUserScanPaths(): void
+    {
+        $configurations = [
+            [
+                'source' => 'package_defaults',
+                'precedence' => 8,
+                'data' => [
+                    'quality-tools' => [
+                        'paths' => [
+                            'scan' => ['packages/', 'config/system/'],
+                        ],
+                    ],
+                ],
+            ],
+            [
+                'source' => 'project_root',
+                'precedence' => 2,
+                'data' => [
+                    'quality-tools' => [
+                        'paths' => [
+                            'exclude' => ['packages/legacy/'],
+                        ],
+                    ],
+                ],
+            ],
+        ];
+
+        $result = $this->merger->mergeConfigurations($configurations);
+
+        self::assertSame(['packages/', 'config/system/'], $result['data']['quality-tools']['paths']['scan']);
+    }
 }
