@@ -10,6 +10,7 @@ use Cpsit\QualityTools\Messaging\OutputCollectorInterface;
 use Cpsit\QualityTools\Service\MemoryOptimizer;
 use Cpsit\QualityTools\Service\ProcessExecutor;
 use Cpsit\QualityTools\Service\ProjectEnvironment;
+use Cpsit\QualityTools\Tool\ExcludePaths;
 use Cpsit\QualityTools\Tool\PhpVersionTarget;
 use Cpsit\QualityTools\Tool\Runner\DTO\ToolRunDescription;
 use Cpsit\QualityTools\Tool\Runner\DTO\ToolRunRequest;
@@ -84,6 +85,7 @@ final readonly class RectorRunner implements ToolRunnerInterface
 
         $environment = $_SERVER;
         $environment[PhpVersionTarget::ENVIRONMENT_VARIABLE] = $this->resolvePhpVersion($projectRoot);
+        $environment[ExcludePaths::ENVIRONMENT_VARIABLE] = $this->resolveExcludePaths($projectRoot, $targetPaths);
 
         $exitCode = $this->processExecutor->executeWithCollector(
             $command,
@@ -168,5 +170,16 @@ final readonly class RectorRunner implements ToolRunnerInterface
         $paths = ScanPathGuard::resolvePaths($this->configLoader->load($projectRoot), ToolName::Rector->value);
 
         return $paths !== [] ? $paths : [$projectRoot];
+    }
+
+    /**
+     * @param list<string> $targetPaths
+     */
+    private function resolveExcludePaths(string $projectRoot, array $targetPaths): string
+    {
+        return ExcludePaths::toEnvironmentValue(
+            $this->configLoader->load($projectRoot)
+                ->getResolvedExcludePathsForTool(ToolName::Rector->value, $targetPaths),
+        );
     }
 }

@@ -6,6 +6,7 @@
 
 declare(strict_types=1);
 
+use Cpsit\QualityTools\Tool\ExcludePaths;
 use Cpsit\QualityTools\Tool\PhpVersionTarget;
 use Rector\Config\RectorConfig;
 use Rector\PostRector\Rector\NameImportingPostRector;
@@ -71,4 +72,6 @@ return RectorConfig::configure()
         // Crashes with null dim on append-syntax array assignments unrelated to Scheduler.
         // @see https://github.com/sabbelasichon/typo3-rector/issues/4882
         MoveSchedulerFrequencyOptionsToTCARector::class,
+        // paths.exclude from .quality-tools.yaml, passed by qt (ADR-0007)
+        ...ExcludePaths::fromEnvironment(),
     ]);

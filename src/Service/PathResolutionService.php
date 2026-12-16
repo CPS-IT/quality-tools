@@ -84,6 +84,62 @@ final class PathResolutionService
     }
 
     /**
+     * Get the exclude paths for a tool as absolute paths or absolute fnmatch patterns.
+     *
+     * Combines the global paths.exclude with tools.<tool>.paths.exclude. Entries are
+     * relative to the project root. Literal entries are kept only if they exist; entries
+     * containing glob characters are kept as patterns. An entry that contains one of the
+     * given scan paths is dropped, so that an explicitly scanned path (e.g. vendor/cpsit/*)
+     * is not excluded by a broader default (e.g. vendor/).
+     *
+     * @param list<string> $scanPaths Absolute paths the tool is run on
+     *
+     * @return list<string>
+     */
+    public function getResolvedExcludePathsForTool(array $data, string $tool, string $projectRoot, array $scanPaths): array
+    {
+        $toolExcludes = $data['quality-tools']['tools'][$tool]['paths']['exclude'] ?? [];
+        $entries = [...$this->getExcludePaths($data), ...array_map($this->normalizePath(...), $toolExcludes)];
+        $root = rtrim(realpath($projectRoot) ?: $projectRoot, '/');
+
+        $resolved = [];
+        foreach ($entries as $entry) {
+            $entry = rtrim($entry, '/');
+            if ($entry === '') {
+                continue;
+            }
+
+            $absolute = str_starts_with($entry, '/') ? $entry : $root . '/' . $entry;
+
+            if (strpbrk($entry, '*?[') !== false) {
+                $resolved[] = $absolute;
+                continue;
+            }
+
+            $realPath = realpath($absolute);
+            if ($realPath !== false && !$this->containsAnyPath($realPath, $scanPaths)) {
+                $resolved[] = $realPath;
+            }
+        }
+
+        return array_values(array_unique($resolved));
+    }
+
+    /**
+     * @param list<string> $paths
+     */
+    private function containsAnyPath(string $directory, array $paths): bool
+    {
+        foreach ($paths as $path) {
+            if ($path === $directory || str_starts_with($path, $directory . '/')) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Get tool-specific paths from configuration data.
      */
     public function getToolPaths(array $data, string $tool): array
