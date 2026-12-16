@@ -407,6 +407,94 @@ final class PathResolutionServiceTest extends TestCase
         }
     }
 
+    public function testGetResolvedPathsForToolResolvesVendorNamespacePatterns(): void
+    {
+        $projectRoot = $this->createComposerProject('vendor', ['vendor/acme/one/Classes', 'vendor/acme/two/Classes', 'vendor/other/pkg']);
+        $data = ['quality-tools' => ['paths' => ['scan' => ['acme/*/Classes']]]];
+
+        try {
+            $result = $this->pathResolutionService->getResolvedPathsForTool($data, 'rector', $projectRoot);
+
+            $root = (string) realpath($projectRoot);
+            self::assertSame([$root . '/vendor/acme/one/Classes', $root . '/vendor/acme/two/Classes'], $result);
+            self::assertSame([], $this->pathResolutionService->getUnmatchedPathPatternsForTool($data, 'rector', $projectRoot));
+        } finally {
+            $this->removeComposerProject($projectRoot);
+        }
+    }
+
+    public function testGetResolvedPathsForToolResolvesVendorEntriesInCustomVendorDir(): void
+    {
+        $projectRoot = $this->createComposerProject('app/vendor', ['app/vendor/acme/one/Classes', 'packages/site']);
+        $data = ['quality-tools' => ['paths' => ['scan' => ['packages/', 'vendor/acme/*/Classes', 'acme/*']]]];
+
+        try {
+            $result = $this->pathResolutionService->getResolvedPathsForTool($data, 'rector', $projectRoot);
+
+            $root = (string) realpath($projectRoot);
+            self::assertSame(
+                [$root . '/app/vendor/acme/one', $root . '/app/vendor/acme/one/Classes', $root . '/packages'],
+                $result,
+            );
+        } finally {
+            $this->removeComposerProject($projectRoot);
+        }
+    }
+
+    public function testGetResolvedExcludePathsForToolResolvesVendorEntriesInCustomVendorDir(): void
+    {
+        $projectRoot = $this->createComposerProject('app/vendor', ['app/vendor/acme/one/Tests', 'app/vendor/other', 'vendor-assets']);
+        $data = [
+            'quality-tools' => [
+                'paths' => ['exclude' => ['vendor/', 'vendor/acme/*/Tests', 'vendor/other', 'vendor-assets']],
+            ],
+        ];
+
+        try {
+            $root = (string) realpath($projectRoot);
+            $result = $this->pathResolutionService->getResolvedExcludePathsForTool(
+                $data,
+                'rector',
+                $projectRoot,
+                [$root . '/app/vendor/acme/one'],
+            );
+
+            // "vendor/" is dropped because it contains a scan path; "vendor-assets"
+            // is a project directory and not mapped to the vendor directory
+            self::assertSame(
+                [$root . '/app/vendor/acme/*/Tests', $root . '/app/vendor/other', $root . '/vendor-assets'],
+                $result,
+            );
+        } finally {
+            $this->removeComposerProject($projectRoot);
+        }
+    }
+
+    /**
+     * Create a project with composer.json, a valid vendor directory at the given
+     * location and the given directories.
+     *
+     * @param list<string> $directories
+     */
+    private function createComposerProject(string $vendorDir, array $directories): string
+    {
+        VendorDirectoryDetector::clearCache();
+        $projectRoot = $this->createProjectWithDirectories([...$directories, $vendorDir . '/composer']);
+        file_put_contents($projectRoot . '/' . $vendorDir . '/autoload.php', "<?php\n");
+        file_put_contents(
+            $projectRoot . '/composer.json',
+            json_encode(['name' => 'test/project', 'config' => ['vendor-dir' => $vendorDir]], \JSON_THROW_ON_ERROR),
+        );
+
+        return $projectRoot;
+    }
+
+    private function removeComposerProject(string $projectRoot): void
+    {
+        $this->removeDirectory($projectRoot);
+        VendorDirectoryDetector::clearCache();
+    }
+
     /**
      * @param list<string> $directories
      */

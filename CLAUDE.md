@@ -116,6 +116,7 @@ The configurations automatically detect the TYPO3 project root and scan:
 
 - **Directory entries**: `src/`, `custom-extensions/` (everything below, recursively)
 - **Glob entries**: `packages/*/Classes`, `vendor/cpsit/*/Classes` (PHP `glob()`; `**` is not recursive and acts like `*`)
+- **Vendor entries**: `vendor/cpsit/*/Classes` or the namespace form `cpsit/*/Classes`, both resolved in the detected vendor directory (also a custom `vendor-dir` such as `app/vendor`)
 - **Exclusions**: `paths.exclude`, root-relative, e.g. `packages/legacy/*`, `packages/*/Tests`
 
 **Tool-specific paths:**
