@@ -41,6 +41,7 @@ final readonly class TypoScriptLintRunner implements ToolRunnerInterface
             targetPaths: $targetPaths,
             metrics: null,
             memoryLimit: null,
+            warnings: ScanPathWarnings::collect($this->configLoader, $projectRoot, $request),
         );
     }
 

@@ -7,6 +7,7 @@ namespace Cpsit\QualityTools\Tests\Unit\Utility;
 use Cpsit\QualityTools\Tests\Unit\TestHelper;
 use Cpsit\QualityTools\Utility\PathScanner;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(PathScanner::class)]
@@ -59,6 +60,66 @@ final class PathScannerTest extends TestCase
         self::assertContains(realpath($this->tempDir . '/packages/ext1'), $result);
         self::assertContains(realpath($this->tempDir . '/packages/ext2'), $result);
         self::assertContains(realpath($this->tempDir . '/packages/ext3'), $result);
+    }
+
+    public function testResolveGlobPatternWithTrailingSlash(): void
+    {
+        mkdir($this->tempDir . '/packages/a', 0o777, true);
+        file_put_contents($this->tempDir . '/packages/README.md', '');
+
+        $result = $this->scanner->resolvePaths(['packages/*/']);
+
+        self::assertSame([realpath($this->tempDir . '/packages/a')], $result);
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function projectRootWithGlobCharactersProvider(): array
+    {
+        return [
+            'square brackets' => ['project [1]'],
+            'curly braces' => ['project{a,b}'],
+            'question mark' => ['project?'],
+            'asterisk' => ['project*'],
+        ];
+    }
+
+    #[DataProvider('projectRootWithGlobCharactersProvider')]
+    public function testResolveGlobPatternWhenProjectRootContainsGlobCharacters(string $rootName): void
+    {
+        $projectRoot = $this->tempDir . '/' . $rootName;
+        mkdir($projectRoot . '/packages/a', 0o777, true);
+        mkdir($projectRoot . '/packages/b', 0o777, true);
+        file_put_contents($projectRoot . '/packages/a/composer.json', '{}');
+
+        $scanner = new PathScanner($projectRoot);
+
+        self::assertSame(
+            [realpath($projectRoot . '/packages/a'), realpath($projectRoot . '/packages/b')],
+            $scanner->resolvePaths(['packages/*/']),
+        );
+        self::assertSame(
+            [realpath($projectRoot . '/packages/a/composer.json')],
+            $scanner->resolvePaths(['packages/*/composer.json']),
+        );
+        self::assertSame([], $scanner->getUnmatchedPatterns(['packages/*/']));
+    }
+
+    public function testGetUnmatchedPatternsReturnsGlobPatternsWithoutMatches(): void
+    {
+        mkdir($this->tempDir . '/packages/a', 0o777, true);
+
+        $patterns = ['packages/*/', 'missing/*/', 'missing-directory/', 'src/**/*.php', '!packages/b/*'];
+
+        self::assertSame(['missing/*/', 'src/**/*.php'], $this->scanner->getUnmatchedPatterns($patterns));
+    }
+
+    public function testGetUnmatchedPatternsIsEmptyWhenEveryGlobMatches(): void
+    {
+        mkdir($this->tempDir . '/packages/a', 0o777, true);
+
+        self::assertSame([], $this->scanner->getUnmatchedPatterns(['packages/*', 'packages/']));
     }
 
     public function testResolveVendorNamespacePattern(): void
