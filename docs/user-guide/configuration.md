@@ -339,6 +339,7 @@ The system uses different merging strategies based on the type of configuration 
 - **Complete Override**: Higher priority sources completely replace lower priority values
 
 #### Special Cases
+- **Scan Paths**: `paths.scan` from your configuration replaces the default scan paths (`packages/`, `config/system/`); lists from several of your own configuration files are combined. `tools.<tool>.paths.scan` replaces the global scan paths for that tool. `paths.exclude` is combined with the default exclude paths.
 - **Tool Config Files**: When present, completely override unified configuration for that tool
 - **Path Resolution**: Relative paths are resolved relative to their source file location
 
