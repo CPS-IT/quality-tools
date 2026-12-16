@@ -51,6 +51,12 @@ Memory limits are calculated dynamically based on project characteristics:
 - Tool-specific multipliers applied
 - Reasonable limits: 256MB minimum, 2GB maximum
 
+The files are counted in the paths qt passes to the tool. If qt passes no
+paths to PHPStan, because only the default scan paths apply and none of them
+exists, the estimate uses `parameters.paths` of the PHPStan configuration, read
+with `phpstan dump-parameters`. A memory limit set with `--memory-limit` or
+`tools.phpstan.memory_limit` replaces the estimate.
+
 ### Performance Optimization
 
 For larger projects, additional optimizations are automatically enabled:

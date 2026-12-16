@@ -518,6 +518,118 @@ final class PhpStanRunnerTest extends TestCase
     }
 
     #[Test]
+    public function describeEstimatesMemoryFromConfiguredPathsWhenNoTargetPaths(): void
+    {
+        $this->configuration->method('getResolvedPathsForTool')->willReturn([]);
+        $this->configuration->method('getToolConfig')->willReturn([]);
+        $sourceDirectory = $this->packageRoot . '/src/Tool/Runner';
+
+        $dumpCommand = null;
+        $executor = $this->createExecutorWithDumpedPaths([$sourceDirectory], $dumpCommand);
+        $memoryOptimizer = new MemoryOptimizer(new ProjectAnalyzer(), new MemoryCalculator());
+        $runner = new PhpStanRunner($executor, $this->projectEnv, $this->configLoader, $memoryOptimizer);
+
+        $description = $runner->describe(new ToolRunRequest('phpstan', dryRun: false, configOverride: '/project/phpstan.neon'));
+
+        self::assertIsArray($dumpCommand);
+        self::assertSame('dump-parameters', $dumpCommand[1]);
+        self::assertContains('--configuration=/project/phpstan.neon', $dumpCommand);
+        self::assertContains('--json', $dumpCommand);
+        self::assertNotNull($description->metrics);
+        self::assertGreaterThan(0, $description->metrics->getPhpFileCount());
+        self::assertSame([], $description->targetPaths);
+    }
+
+    #[Test]
+    public function runEstimatesMemoryFromConfiguredPathsWhenNoTargetPaths(): void
+    {
+        $this->configuration->method('getResolvedPathsForTool')->willReturn([]);
+        $this->configuration->method('getToolConfig')->willReturn([]);
+        $this->configuration->method('getResolvedExcludePathsForTool')->willReturn([]);
+        $memoryOptimizer = new MemoryOptimizer(new ProjectAnalyzer(), new MemoryCalculator());
+        $configuredPaths = [$this->packageRoot . '/src'];
+        $expectedLimit = $memoryOptimizer->calculateMemoryLimit('phpstan', $configuredPaths);
+        self::assertNotSame($memoryOptimizer->calculateMemoryLimit('phpstan', []), $expectedLimit);
+
+        $dumpCommand = null;
+        $capturedCommand = null;
+        $executor = $this->createExecutorWithDumpedPaths($configuredPaths, $dumpCommand, $capturedCommand);
+        $runner = new PhpStanRunner($executor, $this->projectEnv, $this->configLoader, $memoryOptimizer);
+
+        $runner->run(new ToolRunRequest('phpstan', dryRun: false), new BufferingOutputCollector());
+
+        self::assertIsArray($dumpCommand);
+        self::assertIsArray($capturedCommand);
+        self::assertSame('analyse', $capturedCommand[1]);
+        self::assertContains('--memory-limit=' . $expectedLimit, $capturedCommand);
+    }
+
+    #[Test]
+    public function runDoesNotReadConfiguredPathsWhenTargetPathsAreResolved(): void
+    {
+        $this->configuration->method('getResolvedPathsForTool')->willReturn([$this->packageRoot . '/src']);
+        $this->configuration->method('getToolConfig')->willReturn([]);
+        $this->configuration->method('getResolvedExcludePathsForTool')->willReturn([]);
+
+        $dumpCommand = null;
+        $executor = $this->createExecutorWithDumpedPaths([], $dumpCommand);
+        $memoryOptimizer = new MemoryOptimizer(new ProjectAnalyzer(), new MemoryCalculator());
+        $runner = new PhpStanRunner($executor, $this->projectEnv, $this->configLoader, $memoryOptimizer);
+
+        $runner->run(new ToolRunRequest('phpstan', dryRun: false), new BufferingOutputCollector());
+
+        self::assertNull($dumpCommand);
+    }
+
+    #[Test]
+    public function runDoesNotReadConfiguredPathsWhenMemoryLimitIsSet(): void
+    {
+        $this->configuration->method('getResolvedPathsForTool')->willReturn([]);
+        $this->configuration->method('getToolConfig')->willReturn(['memory_limit' => '1G']);
+        $this->configuration->method('getResolvedExcludePathsForTool')->willReturn([]);
+
+        $dumpCommand = null;
+        $capturedCommand = null;
+        $executor = $this->createExecutorWithDumpedPaths([], $dumpCommand, $capturedCommand);
+        $memoryOptimizer = new MemoryOptimizer(new ProjectAnalyzer(), new MemoryCalculator());
+        $runner = new PhpStanRunner($executor, $this->projectEnv, $this->configLoader, $memoryOptimizer);
+
+        $runner->run(new ToolRunRequest('phpstan', dryRun: false), new BufferingOutputCollector());
+
+        self::assertNull($dumpCommand);
+        self::assertIsArray($capturedCommand);
+        self::assertContains('--memory-limit=1G', $capturedCommand);
+    }
+
+    #[Test]
+    public function runFallsBackToEstimateWithoutPathsWhenParametersCannotBeRead(): void
+    {
+        $this->configuration->method('getResolvedPathsForTool')->willReturn([]);
+        $this->configuration->method('getToolConfig')->willReturn([]);
+        $this->configuration->method('getResolvedExcludePathsForTool')->willReturn([]);
+        $memoryOptimizer = new MemoryOptimizer(new ProjectAnalyzer(), new MemoryCalculator());
+
+        $capturedCommand = null;
+        $executor = new ProcessExecutor(function (array $command) use (&$capturedCommand): Process {
+            if ($command[1] === 'dump-parameters') {
+                return $this->createMockProcess(1);
+            }
+            $capturedCommand = $command;
+
+            return $this->createMockProcess(0);
+        });
+        $runner = new PhpStanRunner($executor, $this->projectEnv, $this->configLoader, $memoryOptimizer);
+
+        $runner->run(new ToolRunRequest('phpstan', dryRun: false), new BufferingOutputCollector());
+
+        self::assertIsArray($capturedCommand);
+        self::assertContains(
+            '--memory-limit=' . $memoryOptimizer->calculateMemoryLimit('phpstan', []),
+            $capturedCommand,
+        );
+    }
+
+    #[Test]
     public function runReturnsExitCode(): void
     {
         $this->configuration->method('getResolvedPathsForTool')
@@ -570,6 +682,31 @@ final class PhpStanRunnerTest extends TestCase
     {
         return new ProcessExecutor(function (array $command) use (&$capturedCommand): Process {
             $capturedCommand = $command;
+
+            return $this->createMockProcess(0);
+        });
+    }
+
+    /**
+     * Executor that answers "phpstan dump-parameters" with the given paths and
+     * captures the dump and the analyse command separately.
+     *
+     * @param list<string>      $paths
+     * @param list<string>|null $dumpCommand
+     * @param list<string>|null $analyseCommand
+     */
+    private function createExecutorWithDumpedPaths(array $paths, ?array &$dumpCommand, ?array &$analyseCommand = null): ProcessExecutor
+    {
+        return new ProcessExecutor(function (array $command) use ($paths, &$dumpCommand, &$analyseCommand): Process {
+            if ($command[1] === 'dump-parameters') {
+                $dumpCommand = $command;
+                $process = $this->createMock(Process::class);
+                $process->method('getExitCode')->willReturn(0);
+                $process->method('getOutput')->willReturn(json_encode(['level' => 6, 'paths' => $paths], \JSON_THROW_ON_ERROR));
+
+                return $process;
+            }
+            $analyseCommand = $command;
 
             return $this->createMockProcess(0);
         });

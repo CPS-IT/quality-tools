@@ -30,6 +30,7 @@ See [ADR-0006](docs/architecture/0006-typo3-aligned-trunk-based-versioning.md) f
 - Installing qt no longer downgrades `a9f/typo3-fractor` or `justinrainbow/json-schema` in a project: the requirements are widened to `^1.1` (was `~1.0.0` in 14.0.1) and `^5.2 || ^6.0` (was `^5.2`). Renovate now widens `require` ranges instead of replacing them (GL#55)
 - `tools.phpstan.level` and `tools.phpstan.memory_limit` from `.quality-tools.yaml` are now passed to PHPStan; `--level` and `--memory-limit` on the command line take precedence. Without either, the level of the PHPStan config and the calculated memory limit apply as before; the package no longer adds a default level 6 and memory limit 1G to the merged configuration. Note: a `.quality-tools.yaml` created by `qt config:init` sets both keys, which now override the level of a project's own `phpstan.neon` (GL#56)
 - The verbose output (`-v`) shows the memory limit that is passed to the tool instead of always showing the calculated estimate (GL#56)
+- If qt passes no paths to PHPStan, the memory estimate now counts the files in `parameters.paths` of the PHPStan configuration (read with `phpstan dump-parameters`); before, it counted no files and used the limit for an empty project (GL#57)
 
 ### Added
 - Schema entry `tools.composer-normalize` (`enabled`, `paths`); `paths.scan` there replaces the directories searched for `composer.json` files (GL#49)
