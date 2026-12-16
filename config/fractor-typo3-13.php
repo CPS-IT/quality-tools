@@ -3,7 +3,7 @@
 /**
  * Fractor configuration targeting TYPO3 v13.
  * Selected with tools.fractor.level: "typo3-13" or explicitly:
- *   vendor/bin/qt lint:fractor --config config/fractor-typo3-13.php
+ *   vendor/bin/qt lint:fractor --config vendor/cpsit/quality-tools/config/fractor-typo3-13.php
  *
  * See https://github.com/andreaswolf/fractor/blob/main/README.md for more information
  */

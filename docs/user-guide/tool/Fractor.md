@@ -1,45 +1,55 @@
 TYPO3 Fractor
 =============
 
-TYPO3 Fractor TypoScript modernization tool with automatic resource optimization.
+TYPO3 Fractor modernizes non-PHP files of TYPO3 projects. The shipped rule sets
+contain rules for TypoScript, FlexForm XML, Fluid templates, YAML and `.htaccess`
+files. qt runs Fractor with a memory limit that it estimates from the size of the
+analysed code.
 
 ## CLI Command Usage (Recommended)
 
 ### Lint Command (Analysis Only)
 
-Use the CLI command to analyze TypoScript modernization opportunities with automatic optimization:
+Runs Fractor with `--dry-run`:
 
 ```shell
-# Lint command with automatic optimization
 $ vendor/bin/qt lint:fractor
-Project Analysis: Analyzing TYPO3 project structure...
-Project Analysis: Found 1,001 files (67 TypoScript files) in /packages
-Optimization: Setting Fractor memory limit to 460M for medium project
-Optimization: Enabling optimized TypoScript processing
+Analyzing 2 configured paths:
+  [1] /path/to/project/config/system
+  [2] /path/to/project/packages
+Aggregated Project Analysis (across all paths):
+  Total project size: small (2 files, 9 lines)
+  Total PHP files: 1 (combined complexity score: 4)
+Optimization Profile (based on total workload):
+  Memory limit: 256M
+  Parallel processing: not supported by this tool
+  Progress indicator: disabled
+  Tool-specific memory: 256M
 
-[Fractor analysis follows...]
+Pre-validating YAML files across all target paths...
+  Validating YAML files in: /path/to/project/config/system
+  Validating YAML files in: /path/to/project/packages
+All YAML files validated successfully across all paths
+
+[Fractor output follows...]
 ```
 
 ### Fix Command (Apply Changes)
 
-Apply TypoScript modernization with automatic optimization:
-
 ```shell
-# Fix command with automatic optimization
 $ vendor/bin/qt fix:fractor
-Project Analysis: Analyzing TYPO3 project structure...
-Project Analysis: Found 1,001 files (67 TypoScript files) in /packages
-Optimization: Setting Fractor memory limit to 460M for medium project
-Optimization: Processing TypoScript files with optimized configuration
-
-[Fractor fixes applied...]
 ```
 
-**Key Benefits:**
-- **Automatic Memory Management**: Dynamically calculates optimal memory limit (460M for medium projects)
-- **Smart Path Scoping**: Analyzes `/packages` and `config/sites` directories for TYPO3 projects
-- **TypoScript Optimization**: Specifically optimized for TypoScript parsing and transformation
-- **Zero Configuration**: Works optimally without any setup
+The output before the run is the same as for the lint command.
+
+The "Tool-specific memory" value is passed to Fractor as PHP `memory_limit`.
+Before the run, qt checks the YAML files in the target paths and reports how many
+of them cannot be parsed.
+
+By default qt processes the `paths.scan` entries, which are `packages/` and
+`config/system/` unless configured otherwise. `config/sites/` is not included;
+add it with `tools.fractor.paths.scan` if needed. See
+[Paths Section](../configuration/reference.md#paths-section).
 
 ### CLI Options
 
@@ -50,169 +60,94 @@ vendor/bin/qt lint:fractor
 # Apply fixes
 vendor/bin/qt fix:fractor
 
-# Custom path
+# Custom path (must be an existing directory)
 vendor/bin/qt lint:fractor --path=./custom/extension
 
-# Custom memory limit (overrides automatic calculation)
-vendor/bin/qt fix:fractor --memory-limit=768M
+# Custom Fractor configuration file
+vendor/bin/qt lint:fractor --config=fractor.php
 
-# Disable automatic optimization
+# Hide the optimization profile and skip the YAML pre-check
 vendor/bin/qt lint:fractor --no-optimization
-
-# Optimization details shown by default
-# (use --no-optimization to disable)
 ```
+
+`--no-optimization` hides the optimization profile and skips the YAML pre-check.
+The calculated memory limit is still applied. The Fractor commands have no
+`--memory-limit` option.
+
+### TYPO3 Version
+
+`tools.fractor.level` selects the shipped configuration when no `--config` is given:
+
+```yaml
+quality-tools:
+  tools:
+    fractor:
+      level: "typo3-13"   # config/fractor-typo3-13.php
+```
+
+Allowed values are `typo3-13` and `typo3-14`; the default is `typo3-14`.
 
 ## Direct Tool Usage (Alternative)
 
 ### Default Configuration (Analysis Only)
 
-For direct tool usage without optimization:
-
 ```shell
 $ app/vendor/bin/fractor process --dry-run -c app/vendor/cpsit/quality-tools/config/fractor.php
 ```
 
-**Note**: Direct usage does not include automatic optimization and may encounter memory issues on large projects.
+Run directly, the shipped configuration processes `config/sites/` and `packages/`
+of the root package. `config/fractor.php` uses the TYPO3 v14 rules.
+
+**Note**: Direct usage does not set a calculated memory limit.
 
 ### Apply Fixes (Direct Usage)
-
-Apply fixes directly without optimization:
 
 ```shell
 $ app/vendor/bin/fractor process -c app/vendor/cpsit/quality-tools/config/fractor.php
 ```
 
-## Optimization Details
+## Memory Limit
 
-### Automatic Memory Allocation
-
-Fractor memory limits are automatically calculated based on project size:
-
-| Project Size | File Range | Memory Limit | Typical Use Case |
-|-------------|-----------|--------------|------------------|
-| Small | < 100 files | 256M | Small extensions |
-| Medium | 100-1000 files | 460M | Standard TYPO3 sites |
-| Large | 1000-5000 files | 768M | Complex multi-site projects |
-| Enterprise | > 5000 files | 1536M | Large enterprise installations |
-
-### Performance Optimization
-
-**Automatic Features:**
-- **TypoScript Focus**: Optimized specifically for TypoScript file processing
-- **Smart Scoping**: Analyzes both `/packages` and `/config/sites` directories
-- **Memory Efficiency**: Prevents memory exhaustion during TypoScript parsing
-- **Progress Indication**: Shows processing progress for operations with many TypoScript files
-
-### Example Output
-
-**Small Project Analysis:**
-```
-Project Analysis: Found 45 files (8 TypoScript files) in /packages
-Optimization: Setting Fractor memory limit to 256M for small project
-Optimization: Standard TypoScript processing mode
-Performance: Analysis completed in 4.7 seconds
-```
-
-**Large Project Processing:**
-```
-Project Analysis: Found 2,847 files (167 TypoScript files) in /packages, /config/sites
-Optimization: Setting Fractor memory limit to 768M for large project
-Optimization: Enabling optimized TypoScript processing for performance
-Performance: Processed 89 TypoScript changes in 1m 34s
-Memory Usage: Peak 432M / 768M allocated
-```
+qt estimates the memory limit from the number and complexity of the files in the
+analysed paths. For Fractor the multiplier is 0.8, which gives a minimum of 256M
+and a maximum of 2048M. The calculation is described in
+[Memory Calculation](../optimization.md#memory-calculation).
 
 ## Troubleshooting
 
 ### Memory Issues
 
-If you still encounter memory issues with automatic optimization:
+The qt commands for Fractor have no option to set the memory limit. If the
+calculated limit is not sufficient, process a smaller directory or run Fractor
+directly with a higher limit:
 
 ```shell
-# Increase memory manually
-vendor/bin/qt fix:fractor --memory-limit=1024M
-
-# Check optimization decisions
-vendor/bin/qt fix:fractor
-
-# Disable optimization if needed
-vendor/bin/qt fix:fractor --no-optimization
-```
-
-### Performance Issues
-
-```shell
-# Verify optimization is working
-vendor/bin/qt lint:fractor
-
-# Should show project analysis and optimization decisions
-# If not optimizing, check TYPO3 project detection
-```
-
-### TypoScript File Detection
-
-```shell
-# Check if TypoScript files are being found
-vendor/bin/qt lint:fractor
-
-# Should show "Found X TypoScript files" in analysis
-# If not finding files, check file extensions and locations
-```
-
-### Common Error Resolution
-
-**"No TypoScript files found" (Path Issues):**
-```
-# Check if you're in the right directory
-vendor/bin/qt lint:fractor
-
-# Or specify custom path
-vendor/bin/qt lint:fractor --path=./Configuration/TypoScript
-```
-
-**"YAML Parser Crash" (Known Issue):**
-```
-# This is a known issue being addressed
-# Use direct tool usage as workaround:
-app/vendor/bin/fractor process --dry-run -c app/vendor/cpsit/quality-tools/config/fractor.php
-```
-
-**Performance Issues on Large Sites:**
-```
-# Process specific site configuration
+# Process a specific directory
 vendor/bin/qt fix:fractor --path=./config/sites/mysite
 
-# Or increase memory for complex TypoScript
-vendor/bin/qt fix:fractor --memory-limit=1024M
+# Run directly with a higher memory limit
+php -d memory_limit=1024M app/vendor/bin/fractor process \
+  -c app/vendor/cpsit/quality-tools/config/fractor.php
 ```
 
-## TYPO3-Specific Optimizations
+### Unexpected Paths or No Files Found
 
-### Automatic Path Detection
+The first lines of the output list the processed paths. If they are not what you
+expect, check `paths.scan` and `tools.fractor.paths` in `.quality-tools.yaml` or
+pass `--path`:
 
-The system automatically detects TYPO3 projects and analyzes relevant directories:
+```shell
+vendor/bin/qt lint:fractor --path=./packages/my-extension/Configuration/TypoScript
+```
 
-- **Package Extensions**: Scans `/packages` directory for extension TypoScript
-- **Site Configuration**: Includes `/config/sites` for multi-site setups
-- **TypoScript Files**: Focuses on `.typoscript`, `.ts`, and `.txt` files
-- **Configuration**: Automatically uses TYPO3-specific Fractor rules
+Fractor processes TypoScript files with the extensions `.typoscript`, `.tsconfig`
+and `.ts`.
 
-### TypoScript Processing
+How qt finds the project root is described in
+[Project Detection](../project-detection.md).
 
-Fractor is specifically optimized for TypoScript modernization:
+### Invalid YAML Files
 
-- **Syntax Updates**: Modernizes old TypoScript syntax to current standards
-- **Structure Improvements**: Optimizes TypoScript structure and organization
-- **Performance Enhancements**: Improves TypoScript performance characteristics
-- **Best Practices**: Applies TYPO3 TypoScript best practices automatically
-
-### Memory Considerations
-
-Fractor uses a moderate memory multiplier (2.0x) because:
-- **TypoScript Parsing**: TypoScript files are generally smaller than PHP files
-- **Transformation Rules**: Less complex than PHP AST transformations
-- **File Count**: Typically fewer TypoScript files than PHP files in projects
-- **Processing**: Lighter processing requirements than PHP code analysis
-
-This ensures efficient processing while maintaining reliability for complex TypoScript structures.
+The YAML pre-check reports files that cannot be parsed ("Found N problematic YAML
+files across all paths"). Fix or exclude these files with `paths.exclude` if
+Fractor fails on them.

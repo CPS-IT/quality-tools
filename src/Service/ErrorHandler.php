@@ -172,7 +172,7 @@ class ErrorHandler
             case 'process':
                 $output->writeln('<comment>Additional Help:</comment>');
                 $output->writeln('  - Check if the tool binary is installed and accessible');
-                $output->writeln('  - Try running with --no-optimization to use default settings');
+                $output->writeln('  - Narrow the analysed paths with --path or paths.scan in .quality-tools.yaml');
                 $output->writeln('  - Verify sufficient system resources (memory, disk space)');
                 break;
 

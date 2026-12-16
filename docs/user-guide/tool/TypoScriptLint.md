@@ -1,79 +1,83 @@
 TypoScript Lint
 ===============
 
-TypoScript Lint analyzes TypoScript files for syntax errors, coding standard violations, and various quality issues. This package provides both a convenient wrapper command and direct tool access for comprehensive TypoScript code quality checking.
+TypoScript Lint analyzes TypoScript files for syntax errors and coding standard
+violations. This package provides a qt command and a shipped configuration that can
+also be used with the tool directly.
 
 ## Quick Start
 
-Use the wrapper command for most common scenarios:
-
 ```shell
-# Analyze all TypoScript files in your project
-$ bin/qt lint:typoscript
+# Analyze the TypoScript files below the configured scan paths
+$ vendor/bin/qt lint:typoscript
 
-# Analyze specific directory
-$ bin/qt lint:typoscript --path packages/my-extension/Configuration/TypoScript/
+# Analyze a specific directory
+$ vendor/bin/qt lint:typoscript --path packages/my-extension/Configuration/TypoScript/
 ```
 
-## Wrapper Command Usage
+## qt Command Usage
 
-The `qt lint:typoscript` command provides a convenient wrapper with hybrid path handling:
-
-### Default Behavior (Recommended)
-
-Automatically discovers and analyzes all TypoScript files using configuration-based path patterns:
+### Default Behavior
 
 ```shell
-$ bin/qt lint:typoscript
+$ vendor/bin/qt lint:typoscript
+Analyzing 2 configured paths:
+  [1] /path/to/project/config/system
+  [2] /path/to/project/packages
+
+[TypoScript Lint output follows...]
 ```
 
 This command:
-- Uses optimized configuration file for TYPO3 projects
-- Analyzes files matching `packages/**/Configuration/TypoScript` patterns
-- Scans both `*.typoscript` and `*.tsconfig` files
-- Provides informational feedback about path discovery method
+- Uses the shipped `typoscript-lint.yml` (or a project configuration file, see below)
+- Passes the `paths.scan` entries to TypoScript Lint, by default `packages/` and
+  `config/system/` (see [Paths Section](../configuration/reference.md#paths-section))
+- Lints all `*.typoscript` and `*.tsconfig` files below these paths, as set by
+  `filePatterns` in the configuration file
+- Applies `paths.exclude` by leaving the excluded directories out
+
+The `paths` list in `typoscript-lint.yml` is only used if qt passes no paths, i.e.
+if none of the default scan paths exists. qt then prints "Using default path
+discovery". `config/sites/` is not scanned by default; add it to `paths.scan` or
+`tools.typoscript-lint.paths.scan` if needed.
 
 ### Custom Path Analysis
 
-Target specific directories using the `--path` option:
+Target a specific directory with the `--path` option:
 
 ```shell
-# Analyze specific extension
-$ bin/qt lint:typoscript --path packages/my-extension/Configuration/TypoScript/
+# Analyze a specific extension
+$ vendor/bin/qt lint:typoscript --path packages/my-extension/Configuration/TypoScript/
 
-# Analyze multiple files in a directory
-$ bin/qt lint:typoscript --path config/sites/default/
+# Analyze the files of a site configuration
+$ vendor/bin/qt lint:typoscript --path config/sites/default/
 ```
 
 When using `--path`:
-- Validates that the target path exists
-- Converts to positional arguments for the underlying tool
-- Provides feedback about custom path analysis
-- Only analyzes files in the specified directory
+- The path must be an existing directory, otherwise qt stops with an error
+- Only files in the specified directory are analyzed
 
 ### Configuration Override
 
-Use custom configuration file:
+Use a custom configuration file:
 
 ```shell
-$ bin/qt lint:typoscript --config path/to/custom-typoscript-lint.yml
+$ vendor/bin/qt lint:typoscript --config path/to/custom-typoscript-lint.yml
 ```
 
 ## Direct Tool Usage
 
-For advanced use cases or CI/CD integration, use typoscript-lint directly:
+For CI/CD integration or options that qt does not pass, use typoscript-lint directly.
 
 ### Default Configuration
 
-Analyze all TypoScript files using the provided configuration:
+Without path arguments, the tool uses the `paths` of the configuration file:
 
 ```shell
 $ vendor/bin/typoscript-lint -c vendor/cpsit/quality-tools/config/typoscript-lint.yml
 ```
 
 ### Custom Path as Positional Argument
-
-Target specific directories by passing them as positional arguments:
 
 ```shell
 $ vendor/bin/typoscript-lint \
@@ -82,8 +86,6 @@ $ vendor/bin/typoscript-lint \
 ```
 
 ### Multiple Paths
-
-Analyze multiple directories in one command:
 
 ```shell
 $ vendor/bin/typoscript-lint \
@@ -94,7 +96,8 @@ $ vendor/bin/typoscript-lint \
 
 ### Output Formats
 
-Control output format and destination:
+Control output format and destination. Supported formats are `compact` (default),
+`text`/`txt`, `checkstyle`/`xml` and `gcc`:
 
 ```shell
 # Checkstyle XML format
@@ -103,17 +106,17 @@ $ vendor/bin/typoscript-lint \
   --format checkstyle \
   --output report.xml
 
-# JSON format
+# GCC-style format
 $ vendor/bin/typoscript-lint \
   -c vendor/cpsit/quality-tools/config/typoscript-lint.yml \
-  --format json
+  --format gcc
 ```
 
 ## Configuration
 
-The provided `typoscript-lint.yml` configuration is optimized for TYPO3 projects:
+The shipped `typoscript-lint.yml`:
 
-### Path Discovery Patterns
+### Paths and File Patterns
 
 ```yaml
 paths:
@@ -124,28 +127,22 @@ filePatterns:
   - "*.tsconfig"
 ```
 
-These patterns automatically discover:
-- All TypoScript files in package extensions
-- TSconfig files for backend configuration
-- Standard TYPO3 file extensions
+The `paths` apply when typoscript-lint runs without path arguments (see above).
+The `filePatterns` always apply.
 
 ### Quality Rules
 
-The configuration includes comprehensive quality checks:
-
 | Rule | Purpose |
 |------|---------|
-| **Indentation** | Enforces 2-space indentation with consistent formatting |
-| **DeadCode** | Identifies unreachable or unused TypoScript code |
+| **Indentation** | Enforces 2-space indentation, including conditions |
+| **DeadCode** | Detects commented-out code |
 | **OperatorWhitespace** | Ensures proper spacing around operators |
-| **RepeatingRValue** | Detects duplicate assignments with allowed exceptions |
-| **DuplicateAssignment** | Prevents conflicting property assignments |
+| **RepeatingRValue** | Detects values that are repeated in several assignments |
+| **DuplicateAssignment** | Detects assignments that are overwritten later |
 | **EmptySection** | Identifies empty TypoScript sections |
-| **NestingConsistency** | Maintains consistent object nesting patterns |
+| **NestingConsistency** | Suggests nesting statements with a common path prefix |
 
 ### Allowed Exceptions
-
-Some rules include exceptions for common TYPO3 patterns:
 
 ```yaml
 sniffs:
@@ -159,13 +156,11 @@ sniffs:
 
 ### Extension Development
 
-Analyze a single extension during development:
-
 ```shell
-# Using wrapper command
-$ bin/qt lint:typoscript --path packages/my-extension/Configuration/TypoScript/
+# Using the qt command
+$ vendor/bin/qt lint:typoscript --path packages/my-extension/Configuration/TypoScript/
 
-# Using direct tool
+# Using the tool directly
 $ vendor/bin/typoscript-lint \
   -c vendor/cpsit/quality-tools/config/typoscript-lint.yml \
   packages/my-extension/Configuration/TypoScript/
@@ -173,31 +168,26 @@ $ vendor/bin/typoscript-lint \
 
 ### Project-wide Analysis
 
-Check all TypoScript files in your project:
-
 ```shell
-# Using wrapper command (recommended)
-$ bin/qt lint:typoscript
+# Using the qt command (recommended)
+$ vendor/bin/qt lint:typoscript
 
-# Using direct tool
+# Using the tool directly
 $ vendor/bin/typoscript-lint -c vendor/cpsit/quality-tools/config/typoscript-lint.yml
 ```
 
 ### CI/CD Integration
 
-For automated testing environments:
-
 ```shell
-# Exit with error code on violations
+# Exit with an error code on warnings
 $ vendor/bin/typoscript-lint \
   -c vendor/cpsit/quality-tools/config/typoscript-lint.yml \
-  --exit-code \
   --fail-on-warnings
 ```
 
 ### Custom Configuration
 
-Create project-specific configuration by extending the base configuration:
+Create a project-specific configuration and pass it with `--config`:
 
 ```yaml
 # project-typoscript-lint.yml
@@ -216,52 +206,30 @@ sniffs:
       indentConditions: true
 ```
 
-## Recent Improvements
-
-The wrapper command was enhanced to resolve path handling issues:
-
-### Hybrid Path Handling
-
-- **Default Mode**: Uses configuration-based path discovery for zero-configuration operation
-- **Custom Path Mode**: Accepts `--path` option and converts to positional arguments
-- **User Feedback**: Provides clear information about which path discovery method is being used
-
-### Issue Resolution
-
-Previously, the `--path` option caused errors because the underlying tool doesn't support this option format. The hybrid approach now:
-
-1. Uses optimal configuration file patterns by default
-2. Converts `--path` options to positional arguments when specified
-3. Validates custom paths before execution
-4. Provides informative feedback to users
-
-This ensures consistent behavior across all quality tools while leveraging each tool's native capabilities.
-
 ## Troubleshooting
 
 ### Path Not Found
-
-If you encounter path-related errors:
 
 ```shell
 # Verify the path exists
 $ ls -la packages/my-extension/Configuration/TypoScript/
 
-# Use absolute path if relative path fails
-$ bin/qt lint:typoscript --path $(pwd)/packages/my-extension/Configuration/TypoScript/
+# Use an absolute path if the relative path fails
+$ vendor/bin/qt lint:typoscript --path $(pwd)/packages/my-extension/Configuration/TypoScript/
 ```
 
 ### No Files Found
 
 If no TypoScript files are found:
 
+- Check the paths listed at the start of the qt output
 - Verify file extensions match the configuration (`.typoscript`, `.tsconfig`)
-- Check that files are in expected directory structures
-- Use direct tool with specific path to test discovery
+- Use the tool directly with a specific path to test discovery
+
+How qt finds the project root is described in
+[Project Detection](../project-detection.md).
 
 ### Configuration Issues
-
-To debug configuration problems:
 
 ```shell
 # Test with verbose output
