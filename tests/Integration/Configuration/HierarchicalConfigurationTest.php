@@ -336,9 +336,9 @@ final class HierarchicalConfigurationTest extends TestCase
     }
 
     /**
-     * Test Scenario 8: Package configuration discovery and merging.
+     * Test Scenario 8: quality-tools.yaml files in package directories are not read.
      */
-    public function testPackageConfigurationMerging(): void
+    public function testPackageConfigurationIsIgnored(): void
     {
         $projectConfig = <<<YAML
             quality-tools:
@@ -353,15 +353,13 @@ final class HierarchicalConfigurationTest extends TestCase
         $packageConfig = <<<YAML
             quality-tools:
               project:
-                php_version: "8.3"
+                name: "package-project"
+                php_version: "8.1"
 
               tools:
                 phpstan:
                   level: 5
-                  memory_limit: "1G"
-
-                rector:
-                  enabled: true
+                  memory_limit: "3G"
             YAML;
 
         file_put_contents($this->projectRoot . '/.quality-tools.yaml', $projectConfig);
@@ -369,21 +367,20 @@ final class HierarchicalConfigurationTest extends TestCase
         $packageDir = $this->projectRoot . '/packages/test-package';
         mkdir($packageDir, 0o777, true);
         file_put_contents($packageDir . '/quality-tools.yaml', $packageConfig);
+        file_put_contents($packageDir . '/.quality-tools.yaml', $packageConfig);
 
         $config = $this->loader->load($this->projectRoot);
 
         self::assertSame('main-project', $config->getProjectName());
+        self::assertNotSame('8.1', $config->getProjectPhpVersion());
 
         $phpStanConfig = $config->getToolConfig('phpstan');
         self::assertSame(7, $phpStanConfig['level']);
-        // memory_limit from the package config is not asserted: package-level
-        // quality-tools.yaml files are not discovered yet. The value only matched
-        // the former package default of 1G.
+        self::assertArrayNotHasKey('memory_limit', $phpStanConfig);
 
-        $rectorConfig = $config->getToolConfig('rector');
-        self::assertTrue($rectorConfig['enabled']);
-
-        self::assertSame('8.3', $config->getProjectPhpVersion());
+        foreach ($this->loader->getConfigurationSources($this->projectRoot) as $source) {
+            self::assertStringNotContainsString('/packages/', (string) ($source['file_path'] ?? ''));
+        }
     }
 
     /**

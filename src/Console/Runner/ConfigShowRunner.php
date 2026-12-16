@@ -83,7 +83,6 @@ final readonly class ConfigShowRunner
                         'project_root' => 'Project',
                         'config_dir' => 'Config directory',
                         'global' => 'Global',
-                        'package_config' => 'Package',
                         'tool_specific' => 'Tool-specific',
                         'tool_config_dir' => 'Tool config dir',
                         default => ucfirst((string) $source['source']),

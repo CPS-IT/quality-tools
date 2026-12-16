@@ -40,7 +40,6 @@ final class ConfigurationHierarchyTest extends TestCase
             'config_dir',
             'tool_specific',
             'tool_config_dir',
-            'package_config',
             'global',
             'package_defaults',
         ];
@@ -52,9 +51,9 @@ final class ConfigurationHierarchyTest extends TestCase
     {
         $this->assertEquals(0, $this->hierarchy->getPrecedenceLevel('command_line'));
         $this->assertEquals(1, $this->hierarchy->getPrecedenceLevel('project_root'));
-        $this->assertEquals(6, $this->hierarchy->getPrecedenceLevel('global'));
-        $this->assertEquals(7, $this->hierarchy->getPrecedenceLevel('package_defaults'));
-        $this->assertEquals(8, $this->hierarchy->getPrecedenceLevel('unknown_source'));
+        $this->assertEquals(5, $this->hierarchy->getPrecedenceLevel('global'));
+        $this->assertEquals(6, $this->hierarchy->getPrecedenceLevel('package_defaults'));
+        $this->assertEquals(7, $this->hierarchy->getPrecedenceLevel('unknown_source'));
     }
 
     public function testHasHigherPrecedence(): void
@@ -178,7 +177,6 @@ final class ConfigurationHierarchyTest extends TestCase
 
         $this->assertIsArray($debugInfo);
         $this->assertArrayHasKey('project_root', $debugInfo);
-        $this->assertArrayHasKey('package_root', $debugInfo);
         $this->assertArrayHasKey('precedence_levels', $debugInfo);
         $this->assertArrayHasKey('all_potential_files', $debugInfo);
         $this->assertArrayHasKey('existing_files', $debugInfo);
@@ -241,7 +239,7 @@ final class ConfigurationHierarchyTest extends TestCase
         $this->assertArrayHasKey('config_dir', $patterns);
         $this->assertArrayHasKey('tool_specific', $patterns);
         $this->assertArrayHasKey('tool_config_dir', $patterns);
-        $this->assertArrayHasKey('package_config', $patterns);
+        $this->assertArrayNotHasKey('package_config', $patterns);
 
         // Check some specific patterns
         $this->assertContains('quality-tools.yaml', $patterns['project_root']);

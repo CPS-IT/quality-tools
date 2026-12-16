@@ -20,9 +20,8 @@ final readonly class ConfigurationHierarchy
         'config_dir',        // 3. quality-tools.yaml in config/ directory
         'tool_specific',     // 4. Tool-specific config in project root
         'tool_config_dir',   // 5. Tool-specific config in config/ directory
-        'package_config',    // 6. quality-tools.yaml in package root
-        'global',            // 7. Global user configuration (~/.quality-tools.yaml)
-        'package_defaults',  // 8. Package defaults (lowest priority)
+        'global',            // 6. Global user configuration (~/.quality-tools.yaml)
+        'package_defaults',  // 7. Package defaults (lowest priority)
     ];
 
     /**
@@ -57,10 +56,6 @@ final readonly class ConfigurationHierarchy
             'config/.php-cs-fixer.php',
             'config/typoscript-lint.yml',
             'config/typoscript-lint.yaml',
-        ],
-        'package_config' => [
-            'packages/*/quality-tools.yaml',
-            'packages/*/.quality-tools.yaml',
         ],
     ];
 
@@ -97,7 +92,6 @@ final readonly class ConfigurationHierarchy
 
     public function __construct(
         private string $projectRoot,
-        private ?string $packageRoot = null,
     ) {
     }
 
@@ -126,16 +120,6 @@ final readonly class ConfigurationHierarchy
         // Tool configs in config directory
         foreach (self::FILE_PATTERNS['tool_config_dir'] as $pattern) {
             $paths['tool_config_dir'][] = $this->projectRoot . '/' . $pattern;
-        }
-
-        // Package configurations (if package root is different)
-        if ($this->packageRoot !== null && $this->packageRoot !== $this->projectRoot) {
-            foreach (self::FILE_PATTERNS['package_config'] as $pattern) {
-                $expandedPaths = glob($this->packageRoot . '/' . $pattern);
-                if ($expandedPaths !== false) {
-                    $paths['package_config'] = array_merge($paths['package_config'] ?? [], $expandedPaths);
-                }
-            }
         }
 
         return $paths;
@@ -260,7 +244,6 @@ final readonly class ConfigurationHierarchy
     {
         return [
             'project_root' => $this->projectRoot,
-            'package_root' => $this->packageRoot,
             'precedence_levels' => self::PRECEDENCE_LEVELS,
             'all_potential_files' => $this->getConfigurationFilePaths(),
             'existing_files' => $this->getExistingConfigurationFiles(),
