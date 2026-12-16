@@ -76,7 +76,8 @@
         },
         "additional": {
           "type": "array",
-          "description": "Additional paths to include with glob pattern support",
+          "description": "Deprecated, has no effect: use paths.scan. Will be removed in 15.0.",
+          "deprecated": true,
           "items": {
             "type": "string",
             "minLength": 1
@@ -84,7 +85,8 @@
         },
         "exclude_patterns": {
           "type": "array",
-          "description": "Additional exclusion patterns with glob support",
+          "description": "Deprecated, has no effect: use paths.exclude. Will be removed in 15.0.",
+          "deprecated": true,
           "items": {
             "type": "string",
             "minLength": 1
@@ -92,7 +94,8 @@
         },
         "tool_overrides": {
           "type": "object",
-          "description": "Tool-specific path overrides",
+          "description": "Deprecated, has no effect: use tools.<tool>.paths. Will be removed in 15.0.",
+          "deprecated": true,
           "patternProperties": {
             "^[a-z-]+$": {
               "$ref": "#/definitions/tool_paths"
@@ -108,7 +111,7 @@
       "properties": {
         "scan": {
           "type": "array",
-          "description": "Additional scan paths for this tool",
+          "description": "Paths to scan for this tool; replaces paths.scan for this tool",
           "items": {
             "type": "string",
             "minLength": 1
@@ -116,7 +119,8 @@
         },
         "additional": {
           "type": "array",
-          "description": "Additional paths for this tool",
+          "description": "Deprecated, has no effect: use tools.<tool>.paths.scan. Will be removed in 15.0.",
+          "deprecated": true,
           "items": {
             "type": "string",
             "minLength": 1

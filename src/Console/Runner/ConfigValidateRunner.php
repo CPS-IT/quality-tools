@@ -6,6 +6,7 @@ namespace Cpsit\QualityTools\Console\Runner;
 
 use Cpsit\QualityTools\Configuration\ConfigurationLoaderInterface;
 use Cpsit\QualityTools\Configuration\ConfigurationValidator;
+use Cpsit\QualityTools\Configuration\DeprecatedPathOptions;
 use Cpsit\QualityTools\Console\Runner\DTO\CommandRunDescription;
 use Cpsit\QualityTools\Console\Runner\DTO\ConfigValidateRequest;
 use Cpsit\QualityTools\Messaging\Message;
@@ -63,7 +64,10 @@ final readonly class ConfigValidateRunner
 
         $collector->write("Configuration is valid.\n");
 
-        $messages = [];
+        $messages = array_map(
+            static fn (string $message): Message => Message::warning($message),
+            DeprecatedPathOptions::findMessages($configuration->toArray()),
+        );
         if ($warnings !== []) {
             $messages[] = Message::warning('Config file path issues (fallback to package defaults will be used):');
             foreach ($warnings as $warning) {

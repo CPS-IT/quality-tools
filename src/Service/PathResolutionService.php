@@ -223,37 +223,6 @@ final class PathResolutionService
     }
 
     /**
-     * Get additional paths from configuration (Feature 013).
-     */
-    public function getAdditionalPaths(array $data): array
-    {
-        $pathsConfig = $this->getPathsConfig($data);
-
-        return $pathsConfig['additional'] ?? [];
-    }
-
-    /**
-     * Get exclude patterns from configuration (Feature 013).
-     */
-    public function getExcludePatterns(array $data): array
-    {
-        $pathsConfig = $this->getPathsConfig($data);
-
-        return $pathsConfig['exclude_patterns'] ?? [];
-    }
-
-    /**
-     * Get tool-specific path overrides from configuration (Feature 013).
-     */
-    public function getToolPathOverrides(array $data, string $tool): array
-    {
-        $pathsConfig = $this->getPathsConfig($data);
-        $toolOverrides = $pathsConfig['tool_overrides'] ?? [];
-
-        return $toolOverrides[$tool] ?? [];
-    }
-
-    /**
      * Discovers tool configuration files in standard locations with security validation.
      *
      * @param string $toolName    Tool name to discover configuration for

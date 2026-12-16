@@ -111,46 +111,43 @@ The configurations automatically detect the TYPO3 project root and scan:
 - `packages/` - Custom packages and extensions
 - `config/sites/` - Site configuration (Fractor only)
 
-### Advanced Path Configuration (Feature 013)
-The system now supports flexible path configuration for complex project structures:
+### Path Configuration
+`paths.scan` replaces the default scan paths (`packages/`, `config/system/`). Entries are relative to the project root:
 
-**Additional Path Patterns:**
-- **Glob Patterns**: `src/**/*.php`, `packages/*/Classes/**/*.php`
-- **Vendor Namespaces**: `cpsit/*`, `fr/*/Classes`, `mycompany/*/src`
-- **Direct Paths**: `custom-extensions/`, `legacy/Classes/`
-- **Exclusion Patterns**: `packages/legacy/*`, `vendor/*/Tests/`, `*.backup`
+- **Directory entries**: `src/`, `custom-extensions/` (everything below, recursively)
+- **Glob entries**: `packages/*/Classes`, `vendor/cpsit/*/Classes` (PHP `glob()`; `**` is not recursive and acts like `*`)
+- **Exclusions**: `paths.exclude`, root-relative, e.g. `packages/legacy/*`, `packages/*/Tests`
 
-**Tool-Specific Path Overrides:**
+**Tool-specific paths:**
 ```yaml
-# Example .quality-tools.yaml with advanced path configuration
+# Example .quality-tools.yaml
 quality-tools:
   paths:
-    additional:
-      - "src/**/*.php"                    # Custom source directory
-      - "vendor/cpsit/*/Classes"          # Scan CPSIT vendor packages
-      - "vendor/fr/*/Classes"             # Scan FR vendor packages
-
-    exclude_patterns:
+    scan:
+      - "packages/"
+      - "config/system/"
+      - "vendor/cpsit/*/Classes"          # Classes/ of vendor packages
+    exclude:
       - "packages/legacy/*"               # Exclude legacy packages
-      - "vendor/*/Tests/"                 # Exclude vendor tests
 
-    tool_overrides:
-      rector:
-        additional:
-          - "config/custom/*.php"         # Rector-specific configs
-      fractor:
-        additional:
-          - "config/sites/*/setup.typoscript"
-      phpstan:
+  tools:
+    fractor:
+      paths:
+        scan:
+          - "config/sites/"               # Replaces the global scan paths for Fractor
+    phpstan:
+      paths:
         exclude:
-          - "packages/experimental/*"     # Exclude unstable code
+          - "packages/experimental/*"     # Added to paths.exclude for PHPStan
 ```
 
+The options `paths.additional`, `paths.exclude_patterns`, `paths.tool_overrides` and `tools.<tool>.paths.additional` have no effect and are deprecated. They will be removed in 15.0. Use `paths.scan`, `paths.exclude` and `tools.<tool>.paths` instead.
+
 **Use Cases:**
-- **Monorepos**: Scan multiple apps and libraries with patterns like `apps/*/src/**/*.php`
-- **Custom Vendor Packages**: Include company packages with `vendor/company/*`
-- **Legacy Projects**: Include legacy code with `legacy/**/*.php` while excluding deprecated parts
-- **Non-Standard Structures**: Adapt to any project layout with flexible patterns
+- **Monorepos**: Scan several applications with entries like `apps/*/src`
+- **Custom Vendor Packages**: Include company packages with `vendor/company/*/Classes`
+- **Legacy Projects**: Include `legacy/` in `paths.scan` and exclude deprecated parts with `paths.exclude`
+- **Non-Standard Structures**: Replace `paths.scan` with the directories of your layout
 
 ## Quality Standards
 - PHP version: 8.3+ (configured in Rector)

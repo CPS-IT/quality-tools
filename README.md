@@ -81,13 +81,11 @@ quality-tools:
     scan:
       - "packages/"
       - "config/system/"
-    additional:
-      - "src/**/*.php"                    # Custom source directory
-      - "vendor/cpsit/*/Classes"          # Scan CPSIT vendor packages
-      - "vendor/fr/*/Classes"             # Scan other vendor packages
-    exclude_patterns:
+      - "src/"                            # Custom source directory
+      - "vendor/cpsit/*/Classes"          # Classes/ of vendor packages
+    exclude:
       - "packages/legacy/*"               # Exclude legacy packages
-      - "vendor/*/Tests/"                 # Exclude vendor tests
+      - "packages/*/Tests"                # Exclude package tests
 
   tools:
     rector:
