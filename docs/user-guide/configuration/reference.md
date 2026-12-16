@@ -61,7 +61,7 @@ quality-tools:
       php_version: string           # Override project PHP version
       dry_run: boolean              # Always run in dry-run mode
       paths:                        # Tool-specific path overrides
-        scan:                       # Additional scan paths for this tool
+        scan:                       # Replaces the global scan paths for this tool
           - string                  # Path patterns specific to this tool
         exclude:                    # Additional exclusions for this tool
           - string                  # Exclusion patterns specific to this tool
@@ -73,7 +73,7 @@ quality-tools:
       skip_files:                   # Files to skip
         - string                    # File pattern
       paths:                        # Tool-specific path overrides
-        scan:                       # Additional scan paths for this tool
+        scan:                       # Replaces the global scan paths for this tool
           - string                  # Path patterns specific to this tool
         exclude:                    # Additional exclusions for this tool
           - string                  # Exclusion patterns specific to this tool
@@ -84,7 +84,7 @@ quality-tools:
       config_file: string           # Custom configuration file path
       memory_limit: string          # Memory limit (e.g., "1G", "512M")
       paths:                        # Tool-specific path overrides
-        scan:                       # Additional scan paths for this tool
+        scan:                       # Replaces the global scan paths for this tool
           - string                  # Path patterns specific to this tool
         exclude:                    # Additional exclusions for this tool
           - string                  # Exclusion patterns specific to this tool
@@ -95,7 +95,7 @@ quality-tools:
       config_file: string           # Custom configuration file path
       cache: boolean                # Enable caching
       paths:                        # Tool-specific path overrides
-        scan:                       # Additional scan paths for this tool
+        scan:                       # Replaces the global scan paths for this tool
           - string                  # Path patterns specific to this tool
         exclude:                    # Additional exclusions for this tool
           - string                  # Exclusion patterns specific to this tool
@@ -107,7 +107,7 @@ quality-tools:
       ignore_patterns:              # Patterns to ignore
         - string                    # Pattern
       paths:                        # Tool-specific path overrides
-        scan:                       # Additional scan paths for this tool
+        scan:                       # Replaces the global scan paths for this tool
           - string                  # Path patterns specific to this tool
         exclude:                    # Additional exclusions for this tool
           - string                  # Exclusion patterns specific to this tool
@@ -156,6 +156,32 @@ The `paths` section defines which directories to scan and exclude during analysi
 |-----------|-------|------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------|
 | `scan`    | array | ["packages/", "config/system/"]                                                                      | Directories and patterns to analyze (supports glob patterns and vendor namespaces) |
 | `exclude` | array | ["var/", "vendor/", "public/", "_assets/", "fileadmin/", "typo3/", "Tests/", "tests/", "typo3conf/"] | Directories and patterns to exclude (supports glob patterns and vendor namespaces) |
+
+#### How Scan Paths Are Resolved
+
+- `paths.scan` set in your configuration **replaces** the default scan paths
+  (`packages/`, `config/system/`). The defaults only apply when no configuration
+  file sets `paths.scan`. To keep a default path, list it explicitly.
+- If several of your configuration files set `paths.scan` (for example
+  `~/.quality-tools.yaml` and the project's `.quality-tools.yaml`), their lists
+  are combined and duplicates are removed.
+- `tools.<tool>.paths.scan` replaces the global scan paths for that tool only.
+- Paths are resolved relative to the project root. Paths that do not exist are
+  skipped.
+- `paths.exclude` is combined with the default exclude paths, it does not
+  replace them.
+
+**Example:** analyse only two extensions instead of `packages/` and `config/system/`:
+
+```yaml
+quality-tools:
+  paths:
+    scan:
+      - "packages/my_sitepackage/"
+      - "packages/my_extension/"
+```
+
+Use `vendor/bin/qt config:show` to see the resulting scan paths.
 
 #### Advanced Path Configuration (Feature 013)
 
