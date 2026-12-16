@@ -18,8 +18,20 @@ final class PathResolutionService
 {
     private const string VENDOR_PREFIX_ENTRY = 'vendor';
 
-    private ?string $vendorPath = null;
-    private ?PathScanner $pathScanner = null;
+    /**
+     * Detected vendor directories, keyed by project root.
+     *
+     * @var array<string, string>
+     */
+    private array $vendorPaths = [];
+
+    /**
+     * Path scanners, keyed by project root, so that one service instance can
+     * resolve paths for several projects.
+     *
+     * @var array<string, PathScanner>
+     */
+    private array $pathScanners = [];
 
     public function __construct(
         private readonly FilesystemService $filesystemService,
@@ -189,16 +201,16 @@ final class PathResolutionService
      */
     public function getVendorPath(string $projectRoot): ?string
     {
-        if ($this->vendorPath === null) {
+        if (!isset($this->vendorPaths[$projectRoot])) {
             try {
-                $this->vendorPath = $this->vendorDetector->detectVendorPath($projectRoot);
+                $this->vendorPaths[$projectRoot] = $this->vendorDetector->detectVendorPath($projectRoot);
             } catch (VendorDirectoryNotFoundException) {
                 // Return null if detection fails - calling code can handle this
                 return null;
             }
         }
 
-        return $this->vendorPath;
+        return $this->vendorPaths[$projectRoot];
     }
 
     /**
@@ -222,19 +234,19 @@ final class PathResolutionService
     }
 
     /**
-     * Clear cached vendor path (used when project root changes).
+     * Clear the cached vendor paths, e.g. after the filesystem changed.
      */
     public function clearVendorPathCache(): void
     {
-        $this->vendorPath = null;
+        $this->vendorPaths = [];
     }
 
     /**
-     * Clear cached path scanner (used when project root changes).
+     * Clear the cached path scanners and the paths they resolved.
      */
     public function clearPathScannerCache(): void
     {
-        $this->pathScanner = null;
+        $this->pathScanners = [];
     }
 
     /**
@@ -247,18 +259,19 @@ final class PathResolutionService
     }
 
     /**
-     * Get or create path scanner instance.
+     * Get or create the path scanner of a project root.
      */
     private function getPathScanner(string $projectRoot): PathScanner
     {
-        if ($this->pathScanner === null) {
-            $this->pathScanner = new PathScanner($projectRoot);
+        if (!isset($this->pathScanners[$projectRoot])) {
+            $pathScanner = new PathScanner($projectRoot);
             // Lets vendor namespace entries (cpsit/*) and entries starting with
             // vendor/ resolve in the vendor directory composer actually uses
-            $this->pathScanner->setVendorPath($this->getRealVendorPath($projectRoot));
+            $pathScanner->setVendorPath($this->getRealVendorPath($projectRoot));
+            $this->pathScanners[$projectRoot] = $pathScanner;
         }
 
-        return $this->pathScanner;
+        return $this->pathScanners[$projectRoot];
     }
 
     /**
