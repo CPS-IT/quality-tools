@@ -89,7 +89,7 @@ final readonly class PhpStanRunner implements ToolRunnerInterface
         }
 
         // For single path, pass it directly on the command line
-        if (\count($targetPaths) === 1 && $request->pathOverride !== null) {
+        if (\count($targetPaths) === 1) {
             $command[] = $targetPaths[0];
         }
 

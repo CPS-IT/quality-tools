@@ -152,22 +152,35 @@ final class PathResolutionServiceTest extends TestCase
         self::assertSame([], $result);
     }
 
-    public function testGetResolvedPathsForToolWithConfiguredPaths(): void
+    public function testGetResolvedPathsForToolResolvesConfiguredPathsAgainstProjectRoot(): void
     {
+        $projectRoot = sys_get_temp_dir() . '/qt-tool-paths-' . uniqid('', true);
+        mkdir($projectRoot . '/packages/a', 0o777, true);
+        mkdir($projectRoot . '/packages/b', 0o777, true);
+
         $data = [
             'quality-tools' => [
                 'tools' => [
                     'rector' => [
-                        'paths' => ['scan' => ['custom/', 'special/']],
+                        'paths' => ['scan' => ['packages/a/', './packages/b/', 'packages/missing/']],
                     ],
                 ],
             ],
         ];
 
-        $result = $this->pathResolutionService->getResolvedPathsForTool($data, 'rector', '/project/root');
+        try {
+            $result = $this->pathResolutionService->getResolvedPathsForTool($data, 'rector', $projectRoot);
 
-        // Should return configured paths directly without scanning
-        self::assertSame(['custom/', 'special/'], $result);
+            self::assertSame(
+                [realpath($projectRoot . '/packages/a'), realpath($projectRoot . '/packages/b')],
+                $result,
+            );
+        } finally {
+            rmdir($projectRoot . '/packages/a');
+            rmdir($projectRoot . '/packages/b');
+            rmdir($projectRoot . '/packages');
+            rmdir($projectRoot);
+        }
     }
 
     public function testGetResolvedPathsForToolWithDefaultScanning(): void

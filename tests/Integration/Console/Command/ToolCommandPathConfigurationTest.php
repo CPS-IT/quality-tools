@@ -124,9 +124,9 @@ final class ToolCommandPathConfigurationTest extends TestCase
         self::assertNotEmpty($resolvedPaths, 'Tool-specific paths should be returned');
         $this->assertFlatStringList($resolvedPaths, 'Rector resolved paths');
         self::assertContains(
-            'custom-rector-src/',
+            realpath($projectRoot . '/custom-rector-src'),
             $resolvedPaths,
-            'Flat list should contain the custom rector path',
+            'Flat list should contain the resolved custom rector path',
         );
     }
 
@@ -141,9 +141,9 @@ final class ToolCommandPathConfigurationTest extends TestCase
         self::assertNotEmpty($resolvedPaths, 'Tool-specific paths should be returned');
         $this->assertFlatStringList($resolvedPaths, 'PHPStan resolved paths');
         self::assertContains(
-            'custom-phpstan-src/',
+            realpath($projectRoot . '/custom-phpstan-src'),
             $resolvedPaths,
-            'Flat list should contain the custom phpstan path',
+            'Flat list should contain the resolved custom phpstan path',
         );
     }
 
@@ -373,9 +373,9 @@ final class ToolCommandPathConfigurationTest extends TestCase
         );
         $this->assertFlatStringList($description->targetPaths, 'Rector targetPaths');
         self::assertContains(
-            'custom-rector-src/',
+            realpath($projectRoot . '/custom-rector-src'),
             $description->targetPaths,
-            'Rector targetPaths should contain the flat path string, not nested arrays',
+            'Rector targetPaths should contain the resolved absolute path',
         );
     }
 
@@ -398,9 +398,9 @@ final class ToolCommandPathConfigurationTest extends TestCase
         );
         $this->assertFlatStringList($description->targetPaths, 'PHPStan targetPaths');
         self::assertContains(
-            'custom-phpstan-src/',
+            realpath($projectRoot . '/custom-phpstan-src'),
             $description->targetPaths,
-            'PHPStan targetPaths should contain the flat path string, not nested arrays',
+            'PHPStan targetPaths should contain the resolved absolute path',
         );
     }
 
