@@ -314,6 +314,37 @@ final class PathResolutionServiceTest extends TestCase
         self::assertSame($expected, $result);
     }
 
+    public function testOneInstanceResolvesPathsForSeveralProjectRoots(): void
+    {
+        $first = $this->createComposerProject('vendor', ['packages/first', 'vendor/acme/one']);
+        $second = $this->createComposerProject('app/vendor', ['packages/second', 'app/vendor/acme/two']);
+        $data = ['quality-tools' => ['paths' => ['scan' => ['packages/*', 'acme/*']]]];
+
+        try {
+            $firstRoot = (string) realpath($first);
+            $secondRoot = (string) realpath($second);
+
+            // Alternate between the roots: each call has to use its own root and vendor directory
+            foreach ([1, 2] as $round) {
+                self::assertSame(
+                    [$firstRoot . '/packages/first', $firstRoot . '/vendor/acme/one'],
+                    $this->pathResolutionService->getResolvedPathsForTool($data, 'rector', $first),
+                    'first root, round ' . $round,
+                );
+                self::assertSame(
+                    [$secondRoot . '/app/vendor/acme/two', $secondRoot . '/packages/second'],
+                    $this->pathResolutionService->getResolvedPathsForTool($data, 'rector', $second),
+                    'second root, round ' . $round,
+                );
+                self::assertSame($firstRoot . '/vendor', realpath((string) $this->pathResolutionService->getVendorPath($first)));
+                self::assertSame($secondRoot . '/app/vendor', realpath((string) $this->pathResolutionService->getVendorPath($second)));
+            }
+        } finally {
+            $this->removeComposerProject($first);
+            $this->removeComposerProject($second);
+        }
+    }
+
     public function testClearVendorPathCache(): void
     {
         $projectRoot = __DIR__ . '/../../..';
