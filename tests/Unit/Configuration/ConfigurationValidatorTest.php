@@ -120,6 +120,15 @@ final class ConfigurationValidatorTest extends TestCase
         self::assertTrue($result->isValid(), implode(', ', $result->getErrors()));
     }
 
+    public function testValidateFractorLevels(): void
+    {
+        foreach (['typo3-13' => true, 'typo3-14' => true, 'typo3-12' => false] as $level => $valid) {
+            $config = ['quality-tools' => ['tools' => ['fractor' => ['level' => $level]]]];
+
+            self::assertSame($valid, $this->validator->validateSafe($config)->isValid(), 'Fractor level ' . $level);
+        }
+    }
+
     public function testValidateInvalidRootStructure(): void
     {
         $config = [

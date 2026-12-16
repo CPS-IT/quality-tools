@@ -68,6 +68,7 @@ quality-tools:
 
     fractor:
       enabled: boolean              # Enable/disable Fractor
+      level: string                 # Rule set: typo3-13 or typo3-14
       config_file: string           # Custom configuration file path
       indentation: integer          # Indentation spaces (1-8)
       skip_files:                   # Files to skip
@@ -368,6 +369,7 @@ quality-tools:
 | Option        | Type    | Default | Description                            |
 |---------------|---------|---------|----------------------------------------|
 | `enabled`     | boolean | true    | Enable/disable Fractor                 |
+| `level`       | string  | typo3-14 | Rule set: `typo3-13` or `typo3-14`    |
 | `indentation` | integer | 2       | Number of spaces for indentation (1-8) |
 | `paths`       | object  | {}      | Tool-specific path overrides           |
 
@@ -377,6 +379,7 @@ quality-tools:
   tools:
     fractor:
       enabled: true
+      level: "typo3-14"
       indentation: 2
       paths:
         scan:
@@ -385,6 +388,10 @@ quality-tools:
           - "packages/legacy/*"                # Exclude legacy packages
           - "Configuration/TCA/Overrides/*"    # Exclude TCA overrides
 ```
+
+`level` selects the shipped configuration `config/fractor-typo3-13.php` or
+`config/fractor-typo3-14.php`. A project's own `fractor.php` or `--config` takes
+precedence.
 
 #### PHPStan Configuration
 

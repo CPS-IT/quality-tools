@@ -28,6 +28,7 @@ See [ADR-0006](docs/architecture/0006-typo3-aligned-trunk-based-versioning.md) f
 
 ### Added
 - Schema entry `tools.composer-normalize` (`enabled`, `paths`); `paths.scan` there replaces the directories searched for `composer.json` files (GL#49)
+- Versioned Fractor configurations `config/fractor-typo3-13.php` and `config/fractor-typo3-14.php`, selected with `tools.fractor.level` (`typo3-13`, `typo3-14`, default `typo3-14`); `config/fractor.php` now targets TYPO3 v14 instead of v13 (GL#15, GL#48)
 
 ## [14.0.1] - 2026-12-07
 
