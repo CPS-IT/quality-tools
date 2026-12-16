@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cpsit\QualityTools\Service;
 
 use Cpsit\QualityTools\Messaging\OutputCollectorInterface;
+use Symfony\Component\Process\Exception\ProcessTimedOutException;
 use Symfony\Component\Process\Process;
 
 /**
@@ -20,6 +21,12 @@ final readonly class ProcessExecutor
      * Symfony's default of 60 seconds would abort them.
      */
     public const int PROCESS_TIMEOUT_SECONDS = 300;
+
+    /**
+     * Helper processes, such as reading a tool's resolved configuration,
+     * finish within seconds.
+     */
+    public const int HELPER_TIMEOUT_SECONDS = 60;
 
     /** @var \Closure(list<string>, string, array<string, string>): Process */
     private \Closure $processFactory;
@@ -58,5 +65,35 @@ final readonly class ProcessExecutor
         });
 
         return $process->getExitCode() ?? 1;
+    }
+
+    /**
+     * Execute a short helper process and return its standard output.
+     *
+     * Returns null if the process fails, so callers can fall back to a default.
+     *
+     * @param list<string>          $command
+     * @param array<string, string> $environment
+     */
+    public function executeAndCapture(
+        array $command,
+        string $workingDirectory,
+        array $environment,
+        int $timeoutSeconds = self::HELPER_TIMEOUT_SECONDS,
+    ): ?string {
+        $process = ($this->processFactory)($command, $workingDirectory, $environment);
+        $process->setTimeout($timeoutSeconds);
+
+        try {
+            $process->run();
+        } catch (ProcessTimedOutException) {
+            return null;
+        }
+
+        if ($process->getExitCode() !== 0) {
+            return null;
+        }
+
+        return $process->getOutput();
     }
 }

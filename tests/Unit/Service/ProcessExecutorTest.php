@@ -9,6 +9,7 @@ use Cpsit\QualityTools\Service\ProcessExecutor;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Process\Exception\ProcessTimedOutException;
 use Symfony\Component\Process\Process;
 
 #[CoversClass(ProcessExecutor::class)]
@@ -126,6 +127,53 @@ final class ProcessExecutorTest extends TestCase
 
         self::assertInstanceOf(Process::class, $process);
         self::assertSame(300.0, $process->getTimeout());
+    }
+
+    #[Test]
+    public function executeAndCaptureReturnsStandardOutputOnSuccess(): void
+    {
+        $process = $this->createMock(Process::class);
+        $process->method('getExitCode')->willReturn(0);
+        $process->method('getOutput')->willReturn('{"paths":[]}');
+        $executor = new ProcessExecutor(static fn (): Process => $process);
+
+        self::assertSame('{"paths":[]}', $executor->executeAndCapture(['cmd'], '/tmp', []));
+    }
+
+    #[Test]
+    public function executeAndCaptureReturnsNullOnNonZeroExitCode(): void
+    {
+        $process = $this->createMock(Process::class);
+        $process->method('getExitCode')->willReturn(1);
+        $process->method('getOutput')->willReturn('partial');
+        $executor = new ProcessExecutor(static fn (): Process => $process);
+
+        self::assertNull($executor->executeAndCapture(['cmd'], '/tmp', []));
+    }
+
+    #[Test]
+    public function executeAndCaptureReturnsNullOnTimeout(): void
+    {
+        $process = $this->createMock(Process::class);
+        $process->method('run')->willThrowException(
+            new ProcessTimedOutException($process, ProcessTimedOutException::TYPE_GENERAL),
+        );
+        $executor = new ProcessExecutor(static fn (): Process => $process);
+
+        self::assertNull($executor->executeAndCapture(['cmd'], '/tmp', []));
+    }
+
+    #[Test]
+    public function executeAndCaptureSetsHelperTimeout(): void
+    {
+        $process = $this->createMock(Process::class);
+        $process->method('getExitCode')->willReturn(0);
+        $process->expects(self::once())
+            ->method('setTimeout')
+            ->with(ProcessExecutor::HELPER_TIMEOUT_SECONDS);
+        $executor = new ProcessExecutor(static fn (): Process => $process);
+
+        $executor->executeAndCapture(['cmd'], '/tmp', []);
     }
 
     private function createExecutorWithProcess(

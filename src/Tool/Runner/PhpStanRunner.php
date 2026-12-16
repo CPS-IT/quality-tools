@@ -22,6 +22,7 @@ final readonly class PhpStanRunner implements ToolRunnerInterface
     private const string OPTION_MEMORY_LIMIT = 'memory-limit';
     private const string CONFIG_LEVEL = 'level';
     private const string CONFIG_MEMORY_LIMIT = 'memory_limit';
+    private const string PARAMETER_PATHS = 'paths';
 
     public function __construct(
         private ProcessExecutor $processExecutor,
@@ -42,8 +43,12 @@ final readonly class PhpStanRunner implements ToolRunnerInterface
         $configPath = $this->resolveConfigPath($request);
         $targetPaths = $this->resolveTargetPaths($request, $projectRoot);
 
-        $metrics = $this->memoryOptimizer?->analyzeAndAggregate($targetPaths);
-        $memoryLimit = $this->resolveMemoryLimit($request, $this->getToolConfig($projectRoot), $targetPaths);
+        $estimationPaths = $this->memoryOptimizer !== null
+            ? $this->resolveEstimationPaths($targetPaths, $configPath, $projectRoot)
+            : [];
+        $metrics = $this->memoryOptimizer?->analyzeAndAggregate($estimationPaths);
+        $memoryLimit = $this->resolveExplicitMemoryLimit($request, $this->getToolConfig($projectRoot))
+            ?? $this->memoryOptimizer?->calculateMemoryLimit(ToolName::PhpStan->value, $estimationPaths);
 
         return new ToolRunDescription(
             toolName: ToolName::PhpStan->value,
@@ -90,7 +95,11 @@ final readonly class PhpStanRunner implements ToolRunnerInterface
             $command[] = '--level=' . $level;
         }
 
-        $memoryLimit = $this->resolveMemoryLimit($request, $toolConfig, $targetPaths);
+        $memoryLimit = $this->resolveExplicitMemoryLimit($request, $toolConfig)
+            ?? $this->memoryOptimizer?->calculateMemoryLimit(
+                ToolName::PhpStan->value,
+                $this->resolveEstimationPaths($targetPaths, $configPath, $projectRoot),
+            );
         if ($memoryLimit !== null) {
             $command[] = '--memory-limit=' . $memoryLimit;
         }
@@ -165,28 +174,72 @@ final readonly class PhpStanRunner implements ToolRunnerInterface
     }
 
     /**
-     * Resolve the memory limit: the command line option takes precedence over
-     * tools.phpstan.memory_limit; without either, it is auto-calculated if a
-     * MemoryOptimizer is available.
+     * Resolve an explicitly set memory limit: the command line option takes
+     * precedence over tools.phpstan.memory_limit. Without either, the caller
+     * calculates the limit if a MemoryOptimizer is available.
      *
      * @param array<string, mixed> $toolConfig
-     * @param list<string>         $targetPaths
      */
-    private function resolveMemoryLimit(ToolRunRequest $request, array $toolConfig, array $targetPaths): ?string
+    private function resolveExplicitMemoryLimit(ToolRunRequest $request, array $toolConfig): ?string
     {
         $explicit = $request->toolOptions[self::OPTION_MEMORY_LIMIT] ?? $toolConfig[self::CONFIG_MEMORY_LIMIT] ?? null;
-        if ($explicit !== null) {
-            return (string) $explicit;
+
+        return $explicit !== null ? (string) $explicit : null;
+    }
+
+    /**
+     * Paths the memory estimate is based on: the paths qt passes to PHPStan,
+     * or, if it passes none, the paths PHPStan takes from its configuration.
+     *
+     * @param list<string> $targetPaths
+     *
+     * @return list<string>
+     */
+    private function resolveEstimationPaths(array $targetPaths, string $configPath, string $projectRoot): array
+    {
+        if ($targetPaths !== []) {
+            return $targetPaths;
         }
 
-        if ($this->memoryOptimizer === null) {
-            return null;
-        }
+        return $this->readConfiguredPaths($configPath, $projectRoot);
+    }
 
-        return $this->memoryOptimizer->calculateMemoryLimit(
-            ToolName::PhpStan->value,
-            $targetPaths,
+    /**
+     * Read parameters.paths as PHPStan resolves them, including includes and
+     * placeholders such as %currentWorkingDirectory%. Returns an empty list if
+     * the parameters cannot be read.
+     *
+     * @return list<string>
+     */
+    private function readConfiguredPaths(string $configPath, string $projectRoot): array
+    {
+        $output = $this->processExecutor->executeAndCapture(
+            [
+                $this->projectEnv->getVendorBinPath() . '/phpstan',
+                'dump-parameters',
+                '--configuration=' . $configPath,
+                '--json',
+            ],
+            $projectRoot,
+            $_SERVER,
         );
+        if ($output === null) {
+            return [];
+        }
+
+        $parameters = json_decode($output, true);
+        if (!\is_array($parameters) || !\is_array($parameters[self::PARAMETER_PATHS] ?? null)) {
+            return [];
+        }
+
+        $paths = [];
+        foreach ($parameters[self::PARAMETER_PATHS] as $path) {
+            if (\is_string($path) && $path !== '') {
+                $paths[] = $this->toAbsolutePath($path, $projectRoot);
+            }
+        }
+
+        return $paths;
     }
 
     /**
