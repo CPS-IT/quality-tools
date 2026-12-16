@@ -238,6 +238,16 @@ final readonly class Configuration implements ConfigurationInterface
         return $this->getScanPaths();
     }
 
+    public function getResolvedExcludePathsForTool(string $tool, array $scanPaths): array
+    {
+        return $this->pathResolutionService?->getResolvedExcludePathsForTool(
+            $this->data,
+            $tool,
+            $this->projectRoot,
+            $scanPaths,
+        ) ?? [];
+    }
+
     public function getPathScanningDebugInfo(string $tool): array
     {
         return [

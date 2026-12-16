@@ -64,10 +64,13 @@ final readonly class PhpStanRunner implements ToolRunnerInterface
         $configPath = $this->resolveConfigPath($request);
         $temporaryConfigPath = null;
 
-        // If multiple paths, create a temporary neon config that includes
-        // the base config and overrides paths
-        if (\count($targetPaths) > 1) {
-            $temporaryConfigPath = $this->createTemporaryConfig($configPath, $targetPaths);
+        $excludePaths = $this->configLoader->load($projectRoot)
+            ->getResolvedExcludePathsForTool(ToolName::PhpStan->value, $targetPaths);
+
+        // If multiple paths or exclude paths, create a temporary neon config
+        // that includes the base config and sets paths and excludePaths
+        if (\count($targetPaths) > 1 || $excludePaths !== []) {
+            $temporaryConfigPath = $this->createTemporaryConfig($configPath, $targetPaths, $excludePaths);
         }
 
         $actualConfigPath = $temporaryConfigPath ?? $configPath;
@@ -89,7 +92,7 @@ final readonly class PhpStanRunner implements ToolRunnerInterface
         }
 
         // For single path, pass it directly on the command line
-        if (\count($targetPaths) === 1) {
+        if ($temporaryConfigPath === null && \count($targetPaths) === 1) {
             $command[] = $targetPaths[0];
         }
 
@@ -160,26 +163,39 @@ final readonly class PhpStanRunner implements ToolRunnerInterface
     }
 
     /**
-     * Create a temporary neon config that includes the base config and overrides paths.
+     * Create a temporary neon config that includes the base config and sets paths and excludePaths.
+     *
+     * The exclude paths only exclude files from analysis ("analyse"), so PHPStan can
+     * still discover classes in them, e.g. in vendor/.
      *
      * @param list<string> $paths
+     * @param list<string> $excludePaths
      */
-    private function createTemporaryConfig(string $baseConfigPath, array $paths): string
+    private function createTemporaryConfig(string $baseConfigPath, array $paths, array $excludePaths): string
     {
-        $pathEntries = array_map(
-            static fn (string $path): string => '        - ' . $path,
-            $paths,
-        );
+        $content = \sprintf("includes:\n    - %s\n\nparameters:\n", $baseConfigPath);
 
-        $content = \sprintf(
-            "includes:\n    - %s\n\nparameters:\n    paths:\n%s\n",
-            $baseConfigPath,
-            implode("\n", $pathEntries),
-        );
+        if ($paths !== []) {
+            $content .= "    paths:\n" . $this->formatNeonList($paths, 8);
+        }
+
+        if ($excludePaths !== []) {
+            $content .= "    excludePaths:\n        analyse:\n" . $this->formatNeonList($excludePaths, 12);
+        }
 
         $tempFile = tempnam(sys_get_temp_dir(), 'phpstan_') . '.neon';
         file_put_contents($tempFile, $content);
 
         return $tempFile;
+    }
+
+    /**
+     * @param list<string> $entries
+     */
+    private function formatNeonList(array $entries, int $indentation): string
+    {
+        $prefix = str_repeat(' ', $indentation) . '- ';
+
+        return implode('', array_map(static fn (string $entry): string => $prefix . $entry . "\n", $entries));
     }
 }

@@ -20,7 +20,10 @@ done
 if [[ -n "$CONFIG_FILE" ]] && [[ -f "$CONFIG_FILE" ]]; then
     # Extract the path from the phpstan neon file
     # Look for paths like 'custom-phpstan-root-path' or 'custom-phpstan-config-path'
-    PATH_VALUE=$(grep -o 'custom-[a-z-]*-path' "$CONFIG_FILE" | head -1)
+    # Like PHPStan, also read the files listed under "includes:" (e.g. when qt
+    # passes a temporary config that includes the project's config)
+    INCLUDED_FILES=$(awk '/^includes:/{f=1;next} /^[^ \t-]/{f=0} f && /^[ \t]*- /{sub(/^[ \t]*- /,""); print}' "$CONFIG_FILE")
+    PATH_VALUE=$(grep -ho 'custom-[a-z-]*-path' "$CONFIG_FILE" $INCLUDED_FILES 2>/dev/null | head -1)
     if [[ -n "$PATH_VALUE" ]]; then
         echo "$PATH_VALUE"
     fi

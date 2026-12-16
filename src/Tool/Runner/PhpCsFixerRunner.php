@@ -9,6 +9,7 @@ use Cpsit\QualityTools\Messaging\OutputCollectorInterface;
 use Cpsit\QualityTools\Service\MemoryOptimizer;
 use Cpsit\QualityTools\Service\ProcessExecutor;
 use Cpsit\QualityTools\Service\ProjectEnvironment;
+use Cpsit\QualityTools\Tool\ExcludePaths;
 use Cpsit\QualityTools\Tool\Runner\DTO\ToolRunDescription;
 use Cpsit\QualityTools\Tool\Runner\DTO\ToolRunRequest;
 use Cpsit\QualityTools\Tool\Runner\DTO\ToolRunResult;
@@ -84,10 +85,13 @@ final readonly class PhpCsFixerRunner implements ToolRunnerInterface
 
         $command = $this->applyMemoryLimit($command, $targetPaths);
 
+        $environment = $_SERVER;
+        $environment[ExcludePaths::ENVIRONMENT_VARIABLE] = $this->resolveExcludePaths($projectRoot, $targetPaths);
+
         $exitCode = $this->processExecutor->executeWithCollector(
             $command,
             $projectRoot,
-            $_SERVER,
+            $environment,
             $collector,
         );
 
@@ -147,5 +151,16 @@ final readonly class PhpCsFixerRunner implements ToolRunnerInterface
     private function shouldEnableCache(ToolRunRequest $request): bool
     {
         return (bool) ($request->toolOptions['cache'] ?? false);
+    }
+
+    /**
+     * @param list<string> $targetPaths
+     */
+    private function resolveExcludePaths(string $projectRoot, array $targetPaths): string
+    {
+        return ExcludePaths::toEnvironmentValue(
+            $this->configLoader->load($projectRoot)
+                ->getResolvedExcludePathsForTool(ToolName::PhpCsFixer->value, $targetPaths),
+        );
     }
 }

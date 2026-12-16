@@ -63,7 +63,7 @@ quality-tools:
       paths:                        # Tool-specific path overrides
         scan:                       # Additional scan paths for this tool
           - string                  # Path patterns specific to this tool
-        exclude:                    # Additional exclusions for this tool
+        exclude:                    # Added to paths.exclude for this tool
           - string                  # Exclusion patterns specific to this tool
 
     fractor:
@@ -75,7 +75,7 @@ quality-tools:
       paths:                        # Tool-specific path overrides
         scan:                       # Additional scan paths for this tool
           - string                  # Path patterns specific to this tool
-        exclude:                    # Additional exclusions for this tool
+        exclude:                    # Added to paths.exclude for this tool
           - string                  # Exclusion patterns specific to this tool
 
     phpstan:
@@ -86,7 +86,7 @@ quality-tools:
       paths:                        # Tool-specific path overrides
         scan:                       # Additional scan paths for this tool
           - string                  # Path patterns specific to this tool
-        exclude:                    # Additional exclusions for this tool
+        exclude:                    # Added to paths.exclude for this tool
           - string                  # Exclusion patterns specific to this tool
 
     php-cs-fixer:
@@ -97,7 +97,7 @@ quality-tools:
       paths:                        # Tool-specific path overrides
         scan:                       # Additional scan paths for this tool
           - string                  # Path patterns specific to this tool
-        exclude:                    # Additional exclusions for this tool
+        exclude:                    # Added to paths.exclude for this tool
           - string                  # Exclusion patterns specific to this tool
 
     typoscript-lint:
@@ -109,7 +109,7 @@ quality-tools:
       paths:                        # Tool-specific path overrides
         scan:                       # Additional scan paths for this tool
           - string                  # Path patterns specific to this tool
-        exclude:                    # Additional exclusions for this tool
+        exclude:                    # Added to paths.exclude for this tool
           - string                  # Exclusion patterns specific to this tool
 
   # Output Configuration
@@ -176,7 +176,35 @@ The `paths` section defines which directories to scan and exclude during analysi
 1. **Direct Paths**: Simple directory paths (e.g., `"src/"`, `"app/Classes/"`)
 2. **Glob Patterns**: Wildcard patterns (e.g., `"src/**/*.php"`, `"packages/*/Classes"`)
 3. **Vendor Namespaces**: Vendor package patterns (e.g., `"cpsit/*"`, `"fr/*/Classes"`)
-4. **Exclusion Patterns**: Patterns to exclude (e.g., `"packages/legacy/*"`, `"*/Tests/"`)
+4. **Exclusion Patterns**: Patterns to exclude (e.g., `"packages/legacy/"`, `"packages/*/Tests/"`)
+
+#### How Exclude Paths Are Applied
+
+- Exclude entries are relative to the project root. `Tests/` excludes
+  `<project root>/Tests` only, not `Tests/` folders inside packages. To exclude
+  those, use a pattern such as `packages/*/Tests/`.
+- Entries with `*`, `?` or `[` are fnmatch patterns; other entries are skipped
+  if they do not exist.
+- `paths.exclude` and `tools.<tool>.paths.exclude` are combined for that tool.
+- An entry that contains a scan path is ignored for that run, so the default
+  `vendor/` does not remove an explicitly scanned `vendor/cpsit/*`.
+- qt hands the exclusions to each tool: Rector, Fractor and PHP CS Fixer get them
+  through the environment variable `QT_EXCLUDE_PATHS` (read by the shipped
+  configurations), PHPStan through `excludePaths` in a temporary configuration,
+  and for TypoScript Lint the scan paths are split around the excluded
+  directories.
+- Custom Rector, Fractor or PHP CS Fixer configurations of a project only apply
+  the exclusions if they read them, e.g. in a Rector configuration:
+
+```php
+use Cpsit\QualityTools\Tool\ExcludePaths;
+
+return RectorConfig::configure()
+    ->withSkip([...ExcludePaths::fromEnvironment()]);
+```
+
+See [ADR-0007](../../architecture/0007-apply-exclude-paths-per-tool.md) for the
+reasoning.
 
 #### Feature 013: Advanced Path Configuration
 

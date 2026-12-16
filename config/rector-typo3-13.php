@@ -6,6 +6,7 @@
 
 declare(strict_types=1);
 
+use Cpsit\QualityTools\Tool\ExcludePaths;
 use Rector\Config\RectorConfig;
 use Rector\PostRector\Rector\NameImportingPostRector;
 use Rector\TypeDeclaration\Rector\ClassMethod\AddVoidReturnTypeWhereNoReturnRector;
@@ -63,4 +64,6 @@ return RectorConfig::configure()
             // This line can be removed since TYPO3 11.4, see https://docs.typo3.org/c/typo3/cms-core/main/en-us/Changelog/11.4/Important-94280-MoveContentsOfExtPhpIntoLocalScopes.html
             'ext_tables.php',
         ],
+        // paths.exclude from .quality-tools.yaml, passed by qt (ADR-0007)
+        ...ExcludePaths::fromEnvironment(),
     ]);

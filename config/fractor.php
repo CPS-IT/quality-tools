@@ -5,6 +5,7 @@
  */
 
 use a9f\Fractor\Configuration\FractorConfiguration;
+use Cpsit\QualityTools\Tool\ExcludePaths;
 use a9f\FractorTypoScript\Configuration\TypoScriptProcessorOption;
 use a9f\Typo3Fractor\Set\Typo3LevelSetList;
 use Helmich\TypoScriptParser\Parser\Printer\PrettyPrinterConfiguration;
@@ -33,6 +34,8 @@ if (empty($scanPaths)) {
 
 return FractorConfiguration::configure()
     ->withPaths($scanPaths)
+    // paths.exclude from .quality-tools.yaml, passed by qt (ADR-0007)
+    ->withSkip(ExcludePaths::fromEnvironment())
     ->withSets([
         Typo3LevelSetList::UP_TO_TYPO3_13,
     ])

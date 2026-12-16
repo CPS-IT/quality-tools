@@ -8,10 +8,12 @@ use Cpsit\QualityTools\Configuration\ConfigurationLoaderInterface;
 use Cpsit\QualityTools\Messaging\OutputCollectorInterface;
 use Cpsit\QualityTools\Service\ProcessExecutor;
 use Cpsit\QualityTools\Service\ProjectEnvironment;
+use Cpsit\QualityTools\Tool\ExcludePaths;
 use Cpsit\QualityTools\Tool\Runner\DTO\ToolRunDescription;
 use Cpsit\QualityTools\Tool\Runner\DTO\ToolRunRequest;
 use Cpsit\QualityTools\Tool\Runner\DTO\ToolRunResult;
 use Cpsit\QualityTools\Tool\ToolName;
+use Symfony\Component\Yaml\Yaml;
 
 final readonly class TypoScriptLintRunner implements ToolRunnerInterface
 {
@@ -50,6 +52,14 @@ final readonly class TypoScriptLintRunner implements ToolRunnerInterface
         $configPath = $this->resolveConfigPath($request);
         $targetPaths = $this->resolveTargetPaths($request, $projectRoot);
 
+        $excludePaths = $this->configLoader->load($projectRoot)
+            ->getResolvedExcludePathsForTool(ToolName::TypoScriptLint->value, $targetPaths);
+        if ($excludePaths !== []) {
+            // TypoScript Lint matches its excludePatterns against file names only,
+            // so the paths are split around the excluded directories (ADR-0007)
+            $targetPaths = ExcludePaths::splitAround($targetPaths, $excludePaths, $this->readFilePatterns($configPath));
+        }
+
         $command = [
             $this->projectEnv->getVendorBinPath() . '/typoscript-lint',
             '-c',
@@ -68,6 +78,21 @@ final readonly class TypoScriptLintRunner implements ToolRunnerInterface
         );
 
         return new ToolRunResult($exitCode);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function readFilePatterns(string $configPath): array
+    {
+        if (!is_file($configPath)) {
+            return [];
+        }
+
+        $config = Yaml::parseFile($configPath);
+        $patterns = \is_array($config) && \is_array($config['filePatterns'] ?? null) ? $config['filePatterns'] : [];
+
+        return array_values(array_filter($patterns, \is_string(...)));
     }
 
     private function resolveConfigPath(ToolRunRequest $request): string

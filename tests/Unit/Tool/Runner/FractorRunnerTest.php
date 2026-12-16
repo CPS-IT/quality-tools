@@ -242,6 +242,32 @@ final class FractorRunnerTest extends TestCase
         self::assertSame(3, $result->exitCode);
     }
 
+    #[Test]
+    public function runPassesResolvedExcludePathsInEnvironment(): void
+    {
+        $this->configuration->method('getResolvedPathsForTool')
+            ->with('fractor')
+            ->willReturn(['/project/packages']);
+        $this->configuration->method('getResolvedExcludePathsForTool')
+            ->with('fractor', ['/project/packages'])
+            ->willReturn(['/project/packages/legacy', '/project/packages/*/Tests']);
+
+        $capturedEnv = [];
+        $executor = new ProcessExecutor(function (array $command, string $cwd, array $env) use (&$capturedEnv): Process {
+            $capturedEnv = $env;
+
+            return $this->createMockProcess(0);
+        });
+
+        $runner = new FractorRunner($executor, $this->projectEnv, $this->configLoader);
+        $runner->run(new ToolRunRequest('fractor', dryRun: true), new BufferingOutputCollector());
+
+        self::assertSame(
+            '["/project/packages/legacy","/project/packages/*/Tests"]',
+            $capturedEnv['QT_EXCLUDE_PATHS'] ?? null,
+        );
+    }
+
     private function createRunner(?ProcessExecutor $executor = null): FractorRunner
     {
         $executor ??= $this->createMockExecutor();

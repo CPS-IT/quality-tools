@@ -139,6 +139,51 @@ final class TypoScriptLintRunnerTest extends TestCase
     }
 
     #[Test]
+    public function runSplitsTargetPathsAroundExcludedDirectories(): void
+    {
+        $root = sys_get_temp_dir() . '/qt-tslint-' . uniqid('', true);
+        mkdir($root . '/packages/a', 0o777, true);
+        mkdir($root . '/packages/legacy', 0o777, true);
+        $root = (string) realpath($root);
+
+        $this->configuration->method('getResolvedPathsForTool')
+            ->with('typoscript-lint')
+            ->willReturn([$root . '/packages']);
+        $this->configuration->method('getResolvedExcludePathsForTool')
+            ->with('typoscript-lint', [$root . '/packages'])
+            ->willReturn([$root . '/packages/legacy']);
+
+        $capturedCommand = null;
+        $runner = new TypoScriptLintRunner($this->createCapturingExecutor($capturedCommand), $this->projectEnv, $this->configLoader);
+        $request = new ToolRunRequest('typoscript-lint', dryRun: false, configOverride: $this->packageRoot . '/config/typoscript-lint.yml');
+
+        try {
+            $runner->run($request, new BufferingOutputCollector());
+        } finally {
+            exec('rm -rf ' . escapeshellarg($root));
+        }
+
+        self::assertIsArray($capturedCommand);
+        self::assertSame($this->packageRoot . '/config/typoscript-lint.yml', $capturedCommand[2]);
+        self::assertSame([$root . '/packages/a'], \array_slice($capturedCommand, 3));
+    }
+
+    #[Test]
+    public function runUsesConfigDirectlyWithoutExcludePaths(): void
+    {
+        $this->configuration->method('getResolvedPathsForTool')->willReturn(['/project/packages']);
+        $this->configuration->method('getResolvedExcludePathsForTool')->willReturn([]);
+
+        $capturedCommand = null;
+        $runner = new TypoScriptLintRunner($this->createCapturingExecutor($capturedCommand), $this->projectEnv, $this->configLoader);
+        $request = new ToolRunRequest('typoscript-lint', dryRun: false, configOverride: '/custom/typoscript-lint.yml');
+        $runner->run($request, new BufferingOutputCollector());
+
+        self::assertIsArray($capturedCommand);
+        self::assertSame('/custom/typoscript-lint.yml', $capturedCommand[2]);
+    }
+
+    #[Test]
     public function runReturnsExitCode(): void
     {
         $runner = $this->createRunnerWithExitCode(2);

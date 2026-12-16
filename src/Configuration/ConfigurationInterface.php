@@ -146,6 +146,15 @@ interface ConfigurationInterface
     // Path resolution methods (from Configuration only)
     public function getResolvedPathsForTool(string $tool): array;
 
+    /**
+     * Exclude paths for a tool as absolute paths or fnmatch patterns.
+     *
+     * @param list<string> $scanPaths Absolute paths the tool is run on
+     *
+     * @return list<string>
+     */
+    public function getResolvedExcludePathsForTool(string $tool, array $scanPaths): array;
+
     public function getPathScanningDebugInfo(string $tool): array;
 
     // Enhanced configuration methods (from EnhancedConfiguration only)
