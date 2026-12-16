@@ -322,6 +322,32 @@ final class RectorRunnerTest extends TestCase
         return $capturedEnv;
     }
 
+    #[Test]
+    public function runPassesResolvedExcludePathsInEnvironment(): void
+    {
+        $this->configuration->method('getResolvedPathsForTool')
+            ->with('rector')
+            ->willReturn(['/project/packages']);
+        $this->configuration->method('getResolvedExcludePathsForTool')
+            ->with('rector', ['/project/packages'])
+            ->willReturn(['/project/packages/legacy', '/project/packages/*/Tests']);
+
+        $capturedEnv = [];
+        $executor = new ProcessExecutor(function (array $command, string $cwd, array $env) use (&$capturedEnv): Process {
+            $capturedEnv = $env;
+
+            return $this->createMockProcess(0);
+        });
+
+        $runner = new RectorRunner($executor, $this->projectEnv, $this->configLoader);
+        $runner->run(new ToolRunRequest('rector', dryRun: true), new BufferingOutputCollector());
+
+        self::assertSame(
+            '["/project/packages/legacy","/project/packages/*/Tests"]',
+            $capturedEnv['QT_EXCLUDE_PATHS'] ?? null,
+        );
+    }
+
     private function createRunner(?ProcessExecutor $executor = null): RectorRunner
     {
         $executor ??= $this->createMockExecutor();

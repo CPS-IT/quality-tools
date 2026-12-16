@@ -10,6 +10,7 @@ use Cpsit\QualityTools\Messaging\OutputCollectorInterface;
 use Cpsit\QualityTools\Service\MemoryOptimizer;
 use Cpsit\QualityTools\Service\ProcessExecutor;
 use Cpsit\QualityTools\Service\ProjectEnvironment;
+use Cpsit\QualityTools\Tool\ExcludePaths;
 use Cpsit\QualityTools\Tool\Runner\DTO\ToolRunDescription;
 use Cpsit\QualityTools\Tool\Runner\DTO\ToolRunRequest;
 use Cpsit\QualityTools\Tool\Runner\DTO\ToolRunResult;
@@ -86,6 +87,8 @@ final readonly class FractorRunner implements ToolRunnerInterface
             $environment['QT_DYNAMIC_PATHS'] = json_encode($targetPaths, JSON_THROW_ON_ERROR);
         }
 
+        $environment[ExcludePaths::ENVIRONMENT_VARIABLE] = $this->resolveExcludePaths($projectRoot, $targetPaths);
+
         $command = $this->applyMemoryLimit($command, $targetPaths);
 
         $exitCode = $this->processExecutor->executeWithCollector(
@@ -159,5 +162,16 @@ final readonly class FractorRunner implements ToolRunnerInterface
         $paths = ScanPathGuard::resolvePaths($configuration, ToolName::Fractor->value);
 
         return $paths !== [] ? $paths : [$projectRoot];
+    }
+
+    /**
+     * @param list<string> $targetPaths
+     */
+    private function resolveExcludePaths(string $projectRoot, array $targetPaths): string
+    {
+        return ExcludePaths::toEnvironmentValue(
+            $this->configLoader->load($projectRoot)
+                ->getResolvedExcludePathsForTool(ToolName::Fractor->value, $targetPaths),
+        );
     }
 }

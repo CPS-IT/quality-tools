@@ -255,6 +255,41 @@ final class PhpStanRunnerTest extends TestCase
     }
 
     #[Test]
+    public function runWritesExcludePathsIntoTemporaryConfig(): void
+    {
+        $this->configuration->method('getResolvedPathsForTool')
+            ->with('phpstan')
+            ->willReturn(['/project/packages']);
+        $this->configuration->method('getResolvedExcludePathsForTool')
+            ->with('phpstan', ['/project/packages'])
+            ->willReturn(['/project/packages/legacy', '/project/packages/*/Tests']);
+
+        $capturedContent = null;
+        $capturedCommand = null;
+        $executor = new ProcessExecutor(function (array $command) use (&$capturedContent, &$capturedCommand): Process {
+            $capturedCommand = $command;
+            foreach ($command as $arg) {
+                if (str_starts_with($arg, '--configuration=')) {
+                    $capturedContent = file_get_contents(substr($arg, \strlen('--configuration=')));
+                }
+            }
+
+            return $this->createMockProcess(0);
+        });
+
+        $runner = new PhpStanRunner($executor, $this->projectEnv, $this->configLoader);
+        $runner->run(new ToolRunRequest('phpstan', dryRun: false), new BufferingOutputCollector());
+
+        self::assertIsString($capturedContent);
+        self::assertStringContainsString("    paths!:\n        - /project/packages\n", $capturedContent);
+        self::assertStringContainsString(
+            "    excludePaths:\n        analyse:\n            - /project/packages/legacy\n            - /project/packages/*/Tests\n",
+            $capturedContent,
+        );
+        self::assertNotContains('/project/packages', $capturedCommand ?? []);
+    }
+
+    #[Test]
     public function runCleansUpTemporaryConfig(): void
     {
         $this->configuration->method('getResolvedPathsForTool')

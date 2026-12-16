@@ -398,4 +398,90 @@ final class PathResolutionServiceTest extends TestCase
         $result = $this->pathResolutionService->getVendorPath($projectRoot);
         self::assertNotNull($result);
     }
+
+    public function testGetResolvedExcludePathsForToolResolvesAgainstProjectRoot(): void
+    {
+        $projectRoot = $this->createProjectWithDirectories(['packages/a/Tests', 'packages/legacy', 'vendor/cpsit/pkg', 'var']);
+
+        $data = [
+            'quality-tools' => [
+                'paths' => [
+                    'exclude' => ['packages/legacy/', './var/', 'packages/*/Tests', 'missing/', 'vendor/'],
+                ],
+                'tools' => [
+                    'rector' => [
+                        'paths' => ['exclude' => ['packages/a/']],
+                    ],
+                ],
+            ],
+        ];
+
+        try {
+            $root = (string) realpath($projectRoot);
+            $result = $this->pathResolutionService->getResolvedExcludePathsForTool(
+                $data,
+                'rector',
+                $projectRoot,
+                [$root . '/packages', $root . '/vendor/cpsit/pkg'],
+            );
+
+            // Literal entries are made absolute and kept only if they exist, glob entries are
+            // kept as patterns, and "vendor/" is dropped because it contains a scan path
+            self::assertSame(
+                [
+                    $root . '/packages/legacy',
+                    $root . '/var',
+                    $root . '/packages/*/Tests',
+                    $root . '/packages/a',
+                ],
+                $result,
+            );
+        } finally {
+            $this->removeDirectory($projectRoot);
+        }
+    }
+
+    public function testGetResolvedExcludePathsForToolUsesDefaultsWithoutConfiguration(): void
+    {
+        $projectRoot = $this->createProjectWithDirectories(['packages', 'var']);
+
+        try {
+            $root = (string) realpath($projectRoot);
+            $result = $this->pathResolutionService->getResolvedExcludePathsForTool(
+                [],
+                'phpstan',
+                $projectRoot,
+                [$root . '/packages'],
+            );
+
+            self::assertSame([$root . '/var'], $result);
+        } finally {
+            $this->removeDirectory($projectRoot);
+        }
+    }
+
+    /**
+     * @param list<string> $directories
+     */
+    private function createProjectWithDirectories(array $directories): string
+    {
+        $projectRoot = sys_get_temp_dir() . '/qt-exclude-paths-' . uniqid('', true);
+        foreach ($directories as $directory) {
+            mkdir($projectRoot . '/' . $directory, 0o777, true);
+        }
+
+        return $projectRoot;
+    }
+
+    private function removeDirectory(string $directory): void
+    {
+        $iterator = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($directory, \FilesystemIterator::SKIP_DOTS),
+            \RecursiveIteratorIterator::CHILD_FIRST,
+        );
+        foreach ($iterator as $item) {
+            $item->isDir() ? rmdir($item->getPathname()) : unlink($item->getPathname());
+        }
+        rmdir($directory);
+    }
 }

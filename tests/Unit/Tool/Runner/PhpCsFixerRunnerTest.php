@@ -249,6 +249,32 @@ final class PhpCsFixerRunnerTest extends TestCase
         self::assertSame(8, $result->exitCode);
     }
 
+    #[Test]
+    public function runPassesResolvedExcludePathsInEnvironment(): void
+    {
+        $this->configuration->method('getResolvedPathsForTool')
+            ->with('php-cs-fixer')
+            ->willReturn(['/project/packages']);
+        $this->configuration->method('getResolvedExcludePathsForTool')
+            ->with('php-cs-fixer', ['/project/packages'])
+            ->willReturn(['/project/packages/legacy', '/project/packages/*/Tests']);
+
+        $capturedEnv = [];
+        $executor = new ProcessExecutor(function (array $command, string $cwd, array $env) use (&$capturedEnv): Process {
+            $capturedEnv = $env;
+
+            return $this->createMockProcess(0);
+        });
+
+        $runner = new PhpCsFixerRunner($executor, $this->projectEnv, $this->configLoader);
+        $runner->run(new ToolRunRequest('php-cs-fixer', dryRun: true), new BufferingOutputCollector());
+
+        self::assertSame(
+            '["/project/packages/legacy","/project/packages/*/Tests"]',
+            $capturedEnv['QT_EXCLUDE_PATHS'] ?? null,
+        );
+    }
+
     private function createRunner(?ProcessExecutor $executor = null): PhpCsFixerRunner
     {
         $executor ??= $this->createMockExecutor();
