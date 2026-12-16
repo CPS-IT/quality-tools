@@ -7,6 +7,7 @@ namespace Cpsit\QualityTools\Tests\Unit\Service;
 use Cpsit\QualityTools\Service\FilesystemService;
 use Cpsit\QualityTools\Service\PathResolutionService;
 use Cpsit\QualityTools\Service\SecurityService;
+use Cpsit\QualityTools\Tests\Unit\TestHelper;
 use Cpsit\QualityTools\Utility\VendorDirectoryDetector;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Filesystem\Filesystem;
@@ -180,6 +181,61 @@ final class PathResolutionServiceTest extends TestCase
             rmdir($projectRoot . '/packages/b');
             rmdir($projectRoot . '/packages');
             rmdir($projectRoot);
+        }
+    }
+
+    public function testGetResolvedPathsForToolResolvesToolLevelGlobPatterns(): void
+    {
+        $projectRoot = TestHelper::createTempDirectory('qt-tool-globs [x] ');
+        mkdir($projectRoot . '/packages/a', 0o777, true);
+        file_put_contents($projectRoot . '/packages/a/composer.json', '{}');
+
+        $data = [
+            'quality-tools' => [
+                'tools' => [
+                    'composer-normalize' => [
+                        'paths' => ['scan' => ['packages/*/', 'packages/**', 'missing/*']],
+                    ],
+                ],
+            ],
+        ];
+
+        try {
+            self::assertSame(
+                [realpath($projectRoot . '/packages/a')],
+                $this->pathResolutionService->getResolvedPathsForTool($data, 'composer-normalize', $projectRoot),
+            );
+            self::assertSame(
+                ['missing/*'],
+                $this->pathResolutionService->getUnmatchedPathPatternsForTool($data, 'composer-normalize', $projectRoot),
+            );
+        } finally {
+            TestHelper::removeDirectory($projectRoot);
+        }
+    }
+
+    public function testGetResolvedPathsForToolResolvesGlobalGlobPatterns(): void
+    {
+        $projectRoot = TestHelper::createTempDirectory('qt-global-globs [x] ');
+        mkdir($projectRoot . '/packages/a', 0o777, true);
+
+        $data = [
+            'quality-tools' => [
+                'paths' => ['scan' => ['./packages/*/', 'config/*/']],
+            ],
+        ];
+
+        try {
+            self::assertSame(
+                [realpath($projectRoot . '/packages/a')],
+                $this->pathResolutionService->getResolvedPathsForTool($data, 'rector', $projectRoot),
+            );
+            self::assertSame(
+                ['config/*/'],
+                $this->pathResolutionService->getUnmatchedPathPatternsForTool($data, 'rector', $projectRoot),
+            );
+        } finally {
+            TestHelper::removeDirectory($projectRoot);
         }
     }
 

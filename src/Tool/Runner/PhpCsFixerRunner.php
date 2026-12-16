@@ -53,6 +53,7 @@ final readonly class PhpCsFixerRunner implements ToolRunnerInterface
             targetPaths: $targetPaths,
             metrics: $metrics,
             memoryLimit: $memoryLimit,
+            warnings: ScanPathWarnings::collect($this->configLoader, $projectRoot, $request),
         );
     }
 
@@ -139,7 +140,7 @@ final readonly class PhpCsFixerRunner implements ToolRunnerInterface
         }
 
         $configuration = $this->configLoader->load($projectRoot);
-        $paths = $configuration->getResolvedPathsForTool(ToolName::PhpCsFixer->value);
+        $paths = ScanPathGuard::resolvePaths($configuration, ToolName::PhpCsFixer->value);
 
         return $paths !== [] ? $paths : [$projectRoot];
     }

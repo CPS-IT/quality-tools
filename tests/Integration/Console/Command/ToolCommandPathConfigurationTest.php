@@ -352,6 +352,48 @@ final class ToolCommandPathConfigurationTest extends TestCase
         $this->assertPathsContainSubstring($description->targetPaths, '/lib', 'ComposerNormalize target paths');
     }
 
+    // -- Glob patterns in tool-level paths (GL#52) ---------------------------
+
+    /**
+     * @return array<string, array{0: string}>
+     */
+    public static function allRunnersProvider(): array
+    {
+        return [
+            ...self::allToolsProvider(),
+            'composer-normalize' => [ToolName::ComposerNormalize->value],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('allRunnersProvider')]
+    public function runnerDescribeResolvesToolLevelGlobPatternsAndWarnsAboutUnmatchedOnes(string $toolName): void
+    {
+        $projectRoot = $this->tempDir . '/project [glob]';
+        mkdir($projectRoot . '/packages/a', 0o777, true);
+        file_put_contents($projectRoot . '/packages/a/composer.json', '{}');
+        TestHelper::createVendorStructure($projectRoot, false, true);
+        file_put_contents(
+            $projectRoot . '/.quality-tools.yaml',
+            "quality-tools:\n  tools:\n    {$toolName}:\n      paths:\n        scan:\n          - \"packages/*/\"\n          - \"missing/*/\"\n",
+        );
+
+        $runner = match ($toolName) {
+            ToolName::Rector->value => $this->createRectorRunner($projectRoot),
+            ToolName::PhpStan->value => $this->createPhpStanRunner($projectRoot),
+            ToolName::PhpCsFixer->value => $this->createPhpCsFixerRunner($projectRoot),
+            ToolName::Fractor->value => $this->createFractorRunner($projectRoot),
+            ToolName::TypoScriptLint->value => $this->createTypoScriptLintRunner($projectRoot),
+            default => $this->createComposerNormalizeRunner($projectRoot),
+        };
+
+        $description = $runner->describe(new ToolRunRequest(toolName: $toolName, dryRun: true));
+
+        self::assertSame([realpath($projectRoot . '/packages/a')], $description->targetPaths);
+        self::assertCount(1, $description->warnings);
+        self::assertStringContainsString('"missing/*/"', $description->warnings[0]->text);
+    }
+
     // -- Runner with tool-specific overrides ---------------------------------
 
     #[Test]

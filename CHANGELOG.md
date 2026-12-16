@@ -25,6 +25,7 @@ See [ADR-0006](docs/architecture/0006-typo3-aligned-trunk-based-versioning.md) f
 - `paths.scan` in `.quality-tools.yaml` now replaces the default scan paths (`packages/`, `config/system/`) instead of being added to them, so a project can narrow the scan scope (GL#45)
 - `lint:composer` and `fix:composer` now check the project root `composer.json` and every `composer.json` found recursively below the scan paths (skipping `vendor`, `node_modules` and hidden directories); before, only a `composer.json` directly inside each scan path was checked, so the default paths found no file and the command failed (GL#49)
 - `project.php_version` (or `tools.rector.php_version`) is now passed to Rector; the shipped Rector configurations were fixed to PHP 8.3 and the ExtEmConf constraint `8.2.0-8.3.99` (GL#47)
+- Glob entries in `paths.scan` and `tools.<tool>.paths.scan` (e.g. `packages/*/`) now resolve when the project root path contains glob characters such as `[`, `]`, `{` or `}`; before, the root was expanded as part of the pattern and every glob entry resolved to nothing. A glob entry that matches nothing is ignored with a warning naming the pattern; if none of the configured scan paths exists, the command stops with an error instead of analysing the project root or the tool's own paths (GL#52)
 
 ### Added
 - Schema entry `tools.composer-normalize` (`enabled`, `paths`); `paths.scan` there replaces the directories searched for `composer.json` files (GL#49)

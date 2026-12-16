@@ -54,6 +54,7 @@ final readonly class PhpStanRunner implements ToolRunnerInterface
             targetPaths: $targetPaths,
             metrics: $metrics,
             memoryLimit: $memoryLimit,
+            warnings: ScanPathWarnings::collect($this->configLoader, $projectRoot, $request),
         );
     }
 
@@ -137,7 +138,7 @@ final readonly class PhpStanRunner implements ToolRunnerInterface
             return [$request->pathOverride];
         }
 
-        return $this->configLoader->load($projectRoot)->getResolvedPathsForTool(ToolName::PhpStan->value);
+        return ScanPathGuard::resolvePaths($this->configLoader->load($projectRoot), ToolName::PhpStan->value);
     }
 
     /**

@@ -54,6 +54,7 @@ final readonly class FractorRunner implements ToolRunnerInterface
             targetPaths: $targetPaths,
             metrics: $metrics,
             memoryLimit: $memoryLimit,
+            warnings: ScanPathWarnings::collect($this->configLoader, $projectRoot, $request),
         );
     }
 
@@ -155,7 +156,7 @@ final readonly class FractorRunner implements ToolRunnerInterface
         }
 
         $configuration = $this->configLoader->load($projectRoot);
-        $paths = $configuration->getResolvedPathsForTool(ToolName::Fractor->value);
+        $paths = ScanPathGuard::resolvePaths($configuration, ToolName::Fractor->value);
 
         return $paths !== [] ? $paths : [$projectRoot];
     }

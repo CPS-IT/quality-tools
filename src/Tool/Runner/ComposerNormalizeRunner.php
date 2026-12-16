@@ -44,6 +44,7 @@ final readonly class ComposerNormalizeRunner implements ToolRunnerInterface
             targetPaths: $targetPaths,
             metrics: null,
             memoryLimit: null,
+            warnings: ScanPathWarnings::collect($this->configLoader, $projectRoot, $request),
         );
     }
 
@@ -105,7 +106,7 @@ final readonly class ComposerNormalizeRunner implements ToolRunnerInterface
 
         $configuration = $this->configLoader->load($projectRoot);
 
-        return $configuration->getResolvedPathsForTool(ToolName::ComposerNormalize->value);
+        return ScanPathGuard::resolvePaths($configuration, ToolName::ComposerNormalize->value);
     }
 
     /**

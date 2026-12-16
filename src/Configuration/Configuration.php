@@ -238,6 +238,12 @@ final readonly class Configuration implements ConfigurationInterface
         return $this->getScanPaths();
     }
 
+    public function getUnmatchedPathPatternsForTool(string $tool): array
+    {
+        return $this->pathResolutionService?->getUnmatchedPathPatternsForTool($this->data, $tool, $this->projectRoot)
+            ?? [];
+    }
+
     public function getPathScanningDebugInfo(string $tool): array
     {
         return [

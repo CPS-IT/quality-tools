@@ -54,14 +54,33 @@ final class PathResolutionService
      */
     public function getResolvedPathsForTool(array $data, string $tool, string $projectRoot): array
     {
-        $toolPaths = $this->getToolPaths($data, $tool);
-        $scanPaths = $toolPaths !== []
-            ? array_map($this->normalizePath(...), $toolPaths)
-            : $this->getScanPaths($data);
-
         // Resolve relative to the project root, so that tools and temporary
         // configuration files receive absolute paths
-        return $this->getPathScanner($projectRoot)->resolvePaths($scanPaths);
+        return $this->getPathScanner($projectRoot)->resolvePaths($this->getScanPathsForTool($data, $tool));
+    }
+
+    /**
+     * Get the configured glob patterns of a tool that match no existing path.
+     *
+     * These entries are dropped from the resolved paths.
+     *
+     * @return list<string>
+     */
+    public function getUnmatchedPathPatternsForTool(array $data, string $tool, string $projectRoot): array
+    {
+        return $this->getPathScanner($projectRoot)->getUnmatchedPatterns($this->getScanPathsForTool($data, $tool));
+    }
+
+    /**
+     * Tool-level scan paths replace the global scan paths.
+     */
+    private function getScanPathsForTool(array $data, string $tool): array
+    {
+        $toolPaths = $this->getToolPaths($data, $tool);
+
+        return $toolPaths !== []
+            ? array_map($this->normalizePath(...), $toolPaths)
+            : $this->getScanPaths($data);
     }
 
     /**

@@ -149,6 +149,13 @@ interface ConfigurationInterface
     // Path resolution methods (from Configuration only)
     public function getResolvedPathsForTool(string $tool): array;
 
+    /**
+     * Glob patterns among the scan paths of a tool that match no existing path.
+     *
+     * @return list<string>
+     */
+    public function getUnmatchedPathPatternsForTool(string $tool): array;
+
     public function getPathScanningDebugInfo(string $tool): array;
 
     // Enhanced configuration methods (from EnhancedConfiguration only)
