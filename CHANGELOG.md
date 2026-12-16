@@ -43,6 +43,7 @@ See [ADR-0006](docs/architecture/0006-typo3-aligned-trunk-based-versioning.md) f
 
 ### Removed
 - Unused class `Cpsit\QualityTools\Configuration\ConfigurationBuilder`. No command or runner used it; it generated Rector and Fractor configurations with TYPO3 13 rule sets and the PHP constraint `8.2.0-8.3.99` hardcoded. Use `Configuration::getResolvedPathsForTool()` and `Configuration::getToolConfig()` instead (GL#54)
+- The configuration source "Package Configuration" (`packages/*/quality-tools.yaml`, `packages/*/.quality-tools.yaml`). It was documented, but these files were never read. The precedence level `package_config` and the unused `$packageRoot` argument of `ConfigurationHierarchy` are removed (GL#62)
 
 ## [14.0.1] - 2026-12-07
 

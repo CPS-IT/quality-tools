@@ -19,9 +19,10 @@ Configuration sources are applied in the following order (highest to lowest prio
 3. **Config Directory Configuration** - `quality-tools.yaml` in `config/` directory
 4. **Tool-Specific Project Configuration** - Tool config files in the project root
 5. **Tool-Specific Config Directory** - Tool config files in `config/` directory
-6. **Package Configuration** - `quality-tools.yaml` in package directories
-7. **Global User Configuration** - `~/.quality-tools.yaml` in user's home directory
-8. **Package Defaults** - Lowest priority
+6. **Global User Configuration** - `~/.quality-tools.yaml` in user's home directory
+7. **Package Defaults** - Lowest priority
+
+`quality-tools.yaml` files in package directories (e.g. `packages/*/quality-tools.yaml`) are not read.
 
 This hierarchical system allows for flexible configuration management while maintaining clear precedence rules. Higher priority sources override lower priority sources for the same configuration options.
 
