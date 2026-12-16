@@ -51,34 +51,13 @@ quality-tools:
     scan:
       - "packages/"
       - "config/system/"
+      - "src/"                            # Custom source directory
+      - "vendor/cpsit/*/Classes"          # Classes/ of vendor packages
     exclude:
       - "var/"
       - "vendor/"
       - "node_modules/"
-
-    # Additional path scanning (Feature 013)
-    additional:
-      - "src/**/*.php"                    # Custom source directory
-      - "vendor/cpsit/*/Classes"          # Scan CPSIT vendor packages
-      - "vendor/fr/*/Classes"             # Scan other vendor packages
-      - "custom-extensions/*/Classes/"    # Custom extension location
-
-    # Advanced exclusion patterns
-    exclude_patterns:
       - "packages/legacy/*"               # Exclude legacy packages
-      - "vendor/*/Tests/"                 # Exclude vendor tests
-
-    # Tool-specific path overrides
-    tool_overrides:
-      rector:
-        additional:
-          - "config/custom/*.php"         # Tool-specific additional paths
-      fractor:
-        additional:
-          - "config/sites/*/setup.typoscript"
-      phpstan:
-        exclude:
-          - "packages/experimental/*"     # Tool-specific exclusions
 
   # Configure individual tools
   tools:
@@ -94,6 +73,9 @@ quality-tools:
       memory_limit: "1G"
       # Optional: Use custom configuration file
       # config_file: "config/custom/phpstan.neon"
+      paths:
+        exclude:
+          - "packages/experimental/*"     # Tool-specific exclusions
 
     php-cs-fixer:
       enabled: true
@@ -206,98 +188,91 @@ quality-tools:
 
 ## Advanced Path Configuration
 
-The flexible path configuration system (Feature 013) allows you to scan custom paths beyond the standard TYPO3 structure. This is essential for monorepos, custom vendor packages, or non-standard project layouts.
+The path configuration allows you to scan custom paths beyond the standard TYPO3 structure. This is useful for monorepos, custom vendor packages, or non-standard project layouts.
+
+`paths.scan` replaces the default scan paths (`packages/`, `config/system/`), so list every directory you want to analyse. The rules for resolving the entries are described in [How Scan Paths Are Resolved](reference.md#how-scan-paths-are-resolved).
 
 ### Path Pattern Types
 
-The system supports several types of path patterns:
+The system supports several types of path patterns. All of them are relative to the project root.
 
 #### 1. Direct Paths
-Simple directory or file paths relative to the project root:
+Simple directory or file paths. A directory means everything below it:
 ```yaml
 quality-tools:
   paths:
-    additional:
+    scan:
       - "src/"                          # Directory path
       - "app/Classes/"                  # Nested directory
       - "custom-extensions/"            # Custom extension location
 ```
 
 #### 2. Glob Patterns
-Use wildcards for flexible path matching:
+Use wildcards to select directories or files. Patterns are expanded with PHP `glob()`:
 ```yaml
 quality-tools:
   paths:
-    additional:
-      - "src/**/*.php"                  # All PHP files in src/
-      - "packages/*/Classes/**/*.php"   # PHP files in package Classes/
-      - "config/**/*.yaml"              # All YAML files in config/
-      - "*.php"                         # PHP files in project root
+    scan:
+      - "packages/*/Classes"            # Classes/ of every package
+      - "packages/*/composer.json"      # composer.json of every package
+      - "config/sites/*/"               # Every site configuration directory
 ```
 
-#### 3. Vendor Namespace Patterns
-Scan specific vendor namespaces automatically:
+`**` is not recursive in `glob()`: it matches like a single `*`. To scan a directory recursively, list the directory itself (`src/`). A pattern that matches nothing is ignored and a warning names it.
+
+#### 3. Vendor Packages
+Vendor packages are scanned with glob patterns that start with `vendor/`:
 ```yaml
 quality-tools:
   paths:
-    additional:
-      - "cpsit/*"                       # All CPSIT vendor packages
-      - "cpsit/*/Classes"               # Only Classes/ in CPSIT packages
-      - "fr/*/Classes"                  # Classes/ in FR vendor namespace
-      - "mycompany/*/src"               # Custom vendor namespace
+    scan:
+      - "vendor/cpsit/*/Classes"        # Classes/ of the CPSIT vendor packages
+      - "vendor/mycompany/*/src"        # Custom vendor namespace
 ```
 
-**How Vendor Patterns Work:**
-- `cpsit/*` resolves to all packages under `vendor/cpsit/`
-- `cpsit/*/Classes` resolves to `vendor/cpsit/package1/Classes`, `vendor/cpsit/package2/Classes`, etc.
-- Only existing directories are included in the final path list
+The default `vendor/` entry of `paths.exclude` does not remove scan paths below `vendor/`.
 
 #### 4. Exclusion Patterns
-Use `exclude_patterns` for advanced exclusions:
+Use `paths.exclude` for exclusions. Entries are relative to the project root:
 ```yaml
 quality-tools:
   paths:
-    exclude_patterns:
+    exclude:
       - "packages/legacy/*"             # Exclude legacy packages
-      - "vendor/*/Tests/"               # Exclude all vendor tests
-      - "*.backup"                      # Exclude backup files
+      - "packages/*/Tests"              # Exclude the tests of all packages
       - "packages/experimental/*"       # Exclude experimental code
 ```
 
+`paths.exclude` is combined with the default exclude paths. A plain entry such as `Tests/` only excludes `<project root>/Tests`. See [How Exclude Paths Are Applied](reference.md#how-exclude-paths-are-applied).
+
 ### Tool-Specific Path Configuration
 
-Override paths for specific tools when they have different requirements:
+Override paths for specific tools when they have different requirements. `scan` replaces the global scan paths for that tool, `exclude` is added to `paths.exclude`:
 
 ```yaml
 quality-tools:
   paths:
-    # Global additional paths
-    additional:
-      - "src/**/*.php"
+    scan:
+      - "packages/"
       - "vendor/cpsit/*/Classes"
 
-    # Tool-specific overrides
-    tool_overrides:
-      rector:
-        additional:
-          - "config/rector/*.php"       # Rector-specific config files
-          - "scripts/**/*.php"          # Include scripts for Rector
+  tools:
+    rector:
+      paths:
+        scan:
+          - "packages/"
+          - "scripts/"                  # Include scripts for Rector only
 
-      fractor:
-        additional:
-          - "config/sites/*/setup.typoscript"
-          - "fileadmin/templates/*.typoscript"
+    fractor:
+      paths:
+        scan:
+          - "config/sites/"
+          - "fileadmin/templates/"
 
-      phpstan:
-        additional:
-          - "Tests/**/*.php"            # Include tests for PHPStan
+    phpstan:
+      paths:
         exclude:
           - "packages/experimental/*"   # Exclude unstable code from PHPStan
-
-      typoscript-lint:
-        additional:
-          - "fileadmin/**/*.typoscript"
-          - "uploads/**/*.ts"
 ```
 
 ### Real-World Examples
@@ -309,57 +284,42 @@ quality-tools:
     name: "enterprise-monorepo"
 
   paths:
-    additional:
-      - "apps/*/src/**/*.php"           # Multiple apps
-      - "libs/*/Classes/**/*.php"       # Shared libraries
-      - "packages/*/Classes/**/*.php"   # Custom packages
+    scan:
+      - "apps/*/src"                    # Multiple apps
+      - "libs/*/Classes"                # Shared libraries
+      - "packages/"                     # Custom packages
       - "vendor/company/*/Classes"      # Company-specific packages
 
-    exclude_patterns:
-      - "apps/*/Tests/"                 # Exclude app tests
+    exclude:
+      - "apps/*/Tests"                  # Exclude app tests
       - "libs/legacy/*"                 # Exclude legacy libraries
       - "packages/deprecated/*"         # Exclude deprecated packages
 ```
 
-#### Example 2: Custom Vendor Package Analysis
-```yaml
-quality-tools:
-  project:
-    name: "vendor-package-analysis"
-
-  paths:
-    additional:
-      - "cpsit/*"                       # All CPSIT packages
-      - "typo3/cms-*"                   # TYPO3 core packages
-      - "symfony/*/src"                 # Symfony package sources
-
-    exclude_patterns:
-      - "*/Tests/"                      # Exclude all tests
-      - "*/Documentation/"              # Exclude documentation
-```
-
-#### Example 3: Legacy Project Migration
+#### Example 2: Legacy Project Migration
 ```yaml
 quality-tools:
   project:
     name: "legacy-migration"
 
   paths:
-    additional:
-      - "legacy/Classes/**/*.php"       # Legacy code to modernize
-      - "migration/src/**/*.php"        # Migration utilities
+    scan:
+      - "legacy/"                       # Legacy code to modernize
+      - "migration/src/"                # Migration utilities
 
-    exclude_patterns:
+    exclude:
       - "legacy/deprecated/*"           # Skip deprecated legacy code
 
-    tool_overrides:
-      rector:
-        additional:
-          - "legacy/**/*.php"           # Rector analyzes all legacy code
-      phpstan:
+  tools:
+    phpstan:
+      paths:
         exclude:
           - "legacy/broken/*"           # PHPStan skips broken legacy code
 ```
+
+### Deprecated Path Options
+
+The options `paths.additional`, `paths.exclude_patterns`, `paths.tool_overrides` and `tools.<tool>.paths.additional` have never had an effect. They are deprecated and will be removed in 15.0. Use `paths.scan`, `paths.exclude` and `tools.<tool>.paths` instead. See [Deprecated Options](reference.md#deprecated-options).
 
 ### Performance Optimization
 
@@ -388,7 +348,7 @@ vendor/bin/qt config:validate
 ### Best Practices
 
 1. **Start Simple**: Begin with basic paths and add complexity as needed
-2. **Use Vendor Patterns**: Prefer vendor namespace patterns over explicit paths
+2. **Use Glob Patterns**: Prefer patterns such as `packages/*/Classes` over long lists of explicit paths
 3. **Exclude Unnecessary Code**: Use exclusions to improve performance
 4. **Tool-Specific Optimization**: Configure tools individually for their specific needs
 5. **Test Path Resolution**: Use debug commands to verify path resolution

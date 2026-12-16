@@ -54,11 +54,32 @@ final class ScanPathWarningsTest extends TestCase
     #[Test]
     public function collectIgnoresConfiguredPathsWhenPathOverrideIsGiven(): void
     {
+        $configuration = $this->createMock(ConfigurationInterface::class);
+        $configuration->method('toArray')->willReturn([]);
+        $configuration->expects(self::never())->method('getUnmatchedPathPatternsForTool');
         $configLoader = $this->createMock(ConfigurationLoaderInterface::class);
-        $configLoader->expects(self::never())->method('load');
+        $configLoader->method('load')->willReturn($configuration);
 
         $request = new ToolRunRequest('rector', dryRun: true, pathOverride: '/project/src');
 
         self::assertSame([], ScanPathWarnings::collect($configLoader, self::PROJECT_ROOT, $request));
+    }
+
+    #[Test]
+    public function collectReportsDeprecatedPathOptionsAlsoWithPathOverride(): void
+    {
+        $configuration = $this->createMock(ConfigurationInterface::class);
+        $configuration->method('toArray')->willReturn([
+            'quality-tools' => ['paths' => ['additional' => ['src/']]],
+        ]);
+        $configLoader = $this->createMock(ConfigurationLoaderInterface::class);
+        $configLoader->method('load')->willReturn($configuration);
+
+        $request = new ToolRunRequest('rector', dryRun: true, pathOverride: '/project/src');
+        $warnings = ScanPathWarnings::collect($configLoader, self::PROJECT_ROOT, $request);
+
+        self::assertCount(1, $warnings);
+        self::assertSame(MessageSeverity::Warning, $warnings[0]->severity);
+        self::assertStringContainsString('"paths.additional" has no effect', $warnings[0]->text);
     }
 }

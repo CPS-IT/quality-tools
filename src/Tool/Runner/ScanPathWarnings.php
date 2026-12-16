@@ -5,15 +5,17 @@ declare(strict_types=1);
 namespace Cpsit\QualityTools\Tool\Runner;
 
 use Cpsit\QualityTools\Configuration\ConfigurationLoaderInterface;
+use Cpsit\QualityTools\Configuration\DeprecatedPathOptions;
 use Cpsit\QualityTools\Messaging\Message;
 use Cpsit\QualityTools\Tool\Runner\DTO\ToolRunRequest;
 
 /**
- * Builds warnings for configured scan path entries that are dropped.
+ * Builds warnings for configured path settings that are ignored.
  *
  * A glob pattern that matches no file or directory is ignored when the
  * paths are resolved. The warning names the pattern, so that the user
- * notices it instead of silently analysing fewer paths.
+ * notices it instead of silently analysing fewer paths. Deprecated path
+ * options that have no effect are reported as well.
  */
 final class ScanPathWarnings
 {
@@ -27,19 +29,25 @@ final class ScanPathWarnings
         string $projectRoot,
         ToolRunRequest $request,
     ): array {
+        $configuration = $configLoader->load($projectRoot);
+
+        $warnings = array_map(
+            static fn (string $message): Message => Message::warning($message),
+            DeprecatedPathOptions::findMessages($configuration->toArray()),
+        );
+
         // Paths given with --path replace the configured scan paths
         if ($request->pathOverride !== null) {
-            return [];
+            return $warnings;
         }
 
-        $patterns = $configLoader->load($projectRoot)->getUnmatchedPathPatternsForTool($request->toolName);
-
-        return array_map(
-            static fn (string $pattern): Message => Message::warning(
+        foreach ($configuration->getUnmatchedPathPatternsForTool($request->toolName) as $pattern) {
+            $warnings[] = Message::warning(
                 \sprintf(self::UNMATCHED_PATTERN_MESSAGE, $pattern),
                 ['pattern' => $pattern, 'tool' => $request->toolName],
-            ),
-            $patterns,
-        );
+            );
+        }
+
+        return $warnings;
     }
 }

@@ -38,19 +38,9 @@ quality-tools:
   # Path Configuration
   paths:
     scan:                           # Directories and patterns to analyze
-      - string                      # Paths, glob patterns, or vendor namespaces
+      - string                      # Paths or glob patterns, relative to the project root
     exclude:                        # Directories and patterns to exclude
-      - string                      # Paths, glob patterns, or vendor namespaces
-    additional:                     # Additional paths to include (Feature 013)
-      - string                      # Extra patterns beyond scan paths
-    exclude_patterns:               # Advanced exclusion patterns (Feature 013)
-      - string                      # Complex exclusion patterns
-    tool_overrides:                 # Tool-specific path overrides (Feature 013)
-      tool_name:                    # Override paths for specific tools
-        additional:                 # Tool-specific additional paths
-          - string                  # Paths specific to this tool
-        exclude:                    # Tool-specific exclusions
-          - string                  # Exclusions specific to this tool
+      - string                      # Paths or glob patterns, relative to the project root
 
   # Tool Configuration
   tools:
@@ -155,14 +145,14 @@ quality-tools:
 
 ### Paths Section
 
-The `paths` section defines which directories to scan and exclude during analysis. All path patterns support glob patterns and vendor namespaces for flexible configuration.
+The `paths` section defines which directories to scan and exclude during analysis. Entries are paths or glob patterns relative to the project root.
 
 #### Basic Path Configuration
 
 | Option    | Type  | Default                                                                                              | Description                                                                        |
 |-----------|-------|------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------|
-| `scan`    | array | ["packages/", "config/system/"]                                                                      | Directories and patterns to analyze (supports glob patterns and vendor namespaces) |
-| `exclude` | array | ["var/", "vendor/", "public/", "_assets/", "fileadmin/", "typo3/", "Tests/", "tests/", "typo3conf/"] | Directories and patterns to exclude (supports glob patterns and vendor namespaces) |
+| `scan`    | array | ["packages/", "config/system/"]                                                                      | Directories and patterns to analyze (supports glob patterns)                       |
+| `exclude` | array | ["var/", "vendor/", "public/", "_assets/", "fileadmin/", "typo3/", "Tests/", "tests/", "typo3conf/"] | Directories and patterns to exclude (supports glob patterns)                       |
 
 #### How Scan Paths Are Resolved
 
@@ -212,13 +202,7 @@ quality-tools:
 
 Use `vendor/bin/qt config:show` to see the resulting scan paths.
 
-#### Advanced Path Configuration (Feature 013)
-
-| Option             | Type   | Default | Description                                                      |
-|--------------------|--------|---------|------------------------------------------------------------------|
-| `additional`       | array  | []      | Additional paths to include beyond standard scan paths           |
-| `exclude_patterns` | array  | []      | Advanced exclusion patterns with complex matching rules          |
-| `tool_overrides`   | object | {}      | Tool-specific path configurations that override global settings |
+#### Path Patterns
 
 **Default Scan Paths for Different Project Types:**
 
@@ -230,8 +214,8 @@ Use `vendor/bin/qt config:show` to see the resulting scan paths.
 
 1. **Direct Paths**: Simple directory paths (e.g., `"src/"`, `"app/Classes/"`), scanned recursively
 2. **Glob Patterns**: Wildcard patterns (e.g., `"packages/*/Classes"`, `"packages/*/composer.json"`); `**` is not recursive, see [How Scan Paths Are Resolved](#how-scan-paths-are-resolved)
-3. **Vendor Namespaces**: Vendor package patterns (e.g., `"cpsit/*"`, `"fr/*/Classes"`)
-4. **Exclusion Patterns**: Patterns to exclude (e.g., `"packages/legacy/"`, `"packages/*/Tests/"`)
+3. **Vendor Packages**: Glob patterns below `vendor/` (e.g., `"vendor/cpsit/*/Classes"`)
+4. **Exclusion Patterns**: Entries of `paths.exclude` (e.g., `"packages/legacy/"`, `"packages/*/Tests/"`)
 
 #### How Exclude Paths Are Applied
 
@@ -261,21 +245,11 @@ return RectorConfig::configure()
 See [ADR-0007](../../architecture/0007-apply-exclude-paths-per-tool.md) for the
 reasoning.
 
-#### Feature 013: Advanced Path Configuration
+#### Path Configuration Examples
 
-Feature 013 introduces enhanced path configuration capabilities with two approaches for tool-specific customization:
-
-**1. Centralized Tool Overrides (`tool_overrides`)**:
-- Define all tool-specific paths in the central `paths.tool_overrides` section
-- Better overview of all path configurations in one place
-- More explicit about which tools have custom paths
-
-**2. Legacy Tool-Specific Paths**:
-- Define paths within each tool's configuration under `tools.{tool}.paths`
-- Maintains backward compatibility
-- Tools can override global scan/exclude paths individually
-
-Both approaches are supported, but Feature 013's `tool_overrides` provides better organization for complex projects with multiple tool-specific path requirements.
+Tool-specific paths are defined within each tool's configuration under
+`tools.<tool>.paths`. `scan` replaces the global scan paths for that tool,
+`exclude` is added to `paths.exclude` for that tool.
 
 **Basic Example:**
 ```yaml
@@ -290,70 +264,24 @@ quality-tools:
       - "public/"
 ```
 
-**Advanced Example with Glob Patterns and Vendor Namespaces:**
+**Example with Glob Patterns:**
 ```yaml
 quality-tools:
   paths:
     scan:
       - "packages/"                       # Standard packages directory
       - "config/system/"                  # System configuration
-      - "src/**/*.php"                    # Custom source directory
-      - "vendor/cpsit/*"                  # CPSIT vendor packages
-      - "vendor/fr/*"                     # FR vendor packages
+      - "src/"                            # Custom source directory, recursive
+      - "vendor/cpsit/*/Classes"          # Classes/ of the CPSIT vendor packages
       - "custom-extensions/*/Classes/"    # Custom extension location
     exclude:
       - "var/"                            # Cache and temporary files
       - "vendor/"                         # Most vendor packages
       - "packages/legacy/*"               # Exclude legacy packages
-      - "vendor/*/Tests/"                 # Exclude all vendor tests
-      - "*.backup"                        # Exclude backup files
+      - "vendor/cpsit/*/Tests"            # Exclude tests of the CPSIT packages
 ```
 
-**Advanced Path Configuration with Feature 013:**
-```yaml
-quality-tools:
-  paths:
-    # Standard paths
-    scan:
-      - "packages/"
-      - "config/system/"
-    exclude:
-      - "var/"
-      - "vendor/"
-
-    # Advanced Feature 013 configuration
-    additional:
-      - "custom-extensions/"              # Additional paths beyond scan
-      - "legacy-code/**/*.php"            # Include legacy code
-      - "vendor/mycompany/*"              # Include specific vendor packages
-
-    exclude_patterns:
-      - "**/*.backup"                     # Advanced exclusion patterns
-      - "*/tmp/**"                        # Exclude all tmp directories
-      - "packages/*/Tests/Fixtures/*"     # Complex nested exclusions
-
-    tool_overrides:
-      rector:
-        additional:
-          - "scripts/**/*.php"            # Rector-specific additional paths
-          - "config/rector/*.php"         # Rector config files
-        exclude:
-          - "packages/legacy/*"           # Rector-specific exclusions
-
-      phpstan:
-        additional:
-          - "Tests/**/*.php"              # Include tests for PHPStan only
-          - "spec/**/*.php"               # Include spec files
-        exclude:
-          - "packages/experimental/*"     # Exclude experimental for PHPStan
-
-      fractor:
-        additional:
-          - "config/sites/*/setup.typoscript"  # TypoScript for Fractor
-          - "Resources/Private/*.typoscript"   # Template TypoScript
-```
-
-**Tool-Specific Path Overrides (Legacy Method):**
+**Tool-Specific Paths:**
 ```yaml
 quality-tools:
   paths:
@@ -368,21 +296,39 @@ quality-tools:
     rector:
       paths:
         scan:
-          - "config/rector/*.php"         # Rector-specific configs
-          - "scripts/**/*.php"            # Include scripts for Rector
+          - "packages/"
+          - "scripts/"                    # Include scripts for Rector only
+        exclude:
+          - "packages/legacy/*"           # Rector-specific exclusions
 
     fractor:
       paths:
         scan:
-          - "config/sites/*/setup.typoscript"
+          - "config/sites/"
 
     phpstan:
       paths:
-        scan:
-          - "Tests/**/*.php"              # Include tests in PHPStan
         exclude:
           - "packages/experimental/*"     # Exclude experimental code
 ```
+
+#### Deprecated Options
+
+The following options appear in earlier versions of this documentation, but have
+never had any effect. They stay in the JSON schema, so existing configuration
+files remain valid. `qt` prints a warning when one of them is set. They will be
+removed in 15.0.
+
+| Deprecated option               | Replacement               |
+|---------------------------------|---------------------------|
+| `paths.additional`              | `paths.scan`              |
+| `paths.exclude_patterns`        | `paths.exclude`           |
+| `paths.tool_overrides`          | `tools.<tool>.paths`      |
+| `tools.<tool>.paths.additional` | `tools.<tool>.paths.scan` |
+
+A tool-specific entry of `paths.tool_overrides.<tool>.exclude` becomes
+`tools.<tool>.paths.exclude`. Note that `tools.<tool>.paths.scan` replaces the
+global scan paths for that tool instead of adding to them.
 
 ### Tools Section
 
@@ -409,7 +355,8 @@ quality-tools:
       dry_run: false
       paths:
         scan:
-          - "scripts/**/*.php"           # Include scripts for Rector
+          - "packages/"
+          - "scripts/"                   # Include scripts for Rector
         exclude:
           - "packages/legacy/*"          # Exclude legacy code
 ```
@@ -436,7 +383,7 @@ quality-tools:
           - "config/sites/*/setup.typoscript"  # Include site TypoScript
         exclude:
           - "packages/legacy/*"                # Exclude legacy packages
-          - "Configuration/TCA/Overrides/*"    # Exclude TCA overrides
+          - "packages/*/Configuration/TCA/Overrides/*"  # Exclude TCA overrides
 ```
 
 `level` selects the shipped configuration `config/fractor-typo3-13.php` or
@@ -487,7 +434,8 @@ quality-tools:
       cache: true
       paths:
         scan:
-          - "scripts/**/*.php"               # Include scripts
+          - "packages/"
+          - "scripts/"                       # Include scripts
         exclude:
           - "packages/experimental/*"        # Exclude experimental code
 ```

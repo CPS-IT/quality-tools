@@ -314,59 +314,6 @@ final class PathResolutionServiceTest extends TestCase
         self::assertSame($expected, $result);
     }
 
-    public function testGetAdditionalPaths(): void
-    {
-        $data = [
-            'quality-tools' => [
-                'paths' => [
-                    'additional' => ['custom/', 'extra/'],
-                ],
-            ],
-        ];
-
-        $result = $this->pathResolutionService->getAdditionalPaths($data);
-
-        self::assertSame(['custom/', 'extra/'], $result);
-    }
-
-    public function testGetExcludePatterns(): void
-    {
-        $data = [
-            'quality-tools' => [
-                'paths' => [
-                    'exclude_patterns' => ['*.backup', 'temp/*'],
-                ],
-            ],
-        ];
-
-        $result = $this->pathResolutionService->getExcludePatterns($data);
-
-        self::assertSame(['*.backup', 'temp/*'], $result);
-    }
-
-    public function testGetToolPathOverrides(): void
-    {
-        $data = [
-            'quality-tools' => [
-                'paths' => [
-                    'tool_overrides' => [
-                        'rector' => [
-                            'additional' => ['custom/'],
-                        ],
-                    ],
-                ],
-            ],
-        ];
-
-        $result = $this->pathResolutionService->getToolPathOverrides($data, 'rector');
-
-        $expected = [
-            'additional' => ['custom/'],
-        ];
-
-        self::assertSame($expected, $result);
-    }
-
     public function testClearVendorPathCache(): void
     {
         $projectRoot = __DIR__ . '/../../..';

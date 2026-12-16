@@ -138,6 +138,29 @@ final class ConfigValidateRunnerTest extends TestCase
         self::assertNotEmpty(array_filter($texts, static fn ($t): bool => str_contains((string) $t, 'config_file')));
     }
 
+    public function testRunReportsDeprecatedPathOptions(): void
+    {
+        $configData = [
+            'quality-tools' => [
+                'paths' => ['exclude_patterns' => ['*.bak']],
+            ],
+        ];
+
+        $runner = $this->createRunner(configFile: $this->tempDir . '/.quality-tools.yaml', configData: $configData);
+
+        $result = $runner->run(new ConfigValidateRequest(), new BufferingOutputCollector());
+
+        self::assertSame(0, $result->exitCode);
+        $texts = array_map(
+            static fn ($m): string => $m->text,
+            $result->getMessagesBySeverity(MessageSeverity::Warning),
+        );
+        self::assertContains(
+            'Option "paths.exclude_patterns" has no effect and is deprecated, use "paths.exclude" instead. It will be removed in 15.0.',
+            $texts,
+        );
+    }
+
     public function testRunSkipsAbsoluteConfigFilePaths(): void
     {
         $configPath = $this->tempDir . '/.quality-tools.yaml';

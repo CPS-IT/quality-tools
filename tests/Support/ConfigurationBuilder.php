@@ -113,14 +113,14 @@ final class ConfigurationBuilder
     /**
      * Add paths configuration.
      */
-    public function withPaths(array $scanPaths = [], array $excludePatterns = []): self
+    public function withPaths(array $scanPaths = [], array $excludePaths = []): self
     {
         if (!empty($scanPaths)) {
             $this->config['quality-tools']['paths']['scan'] = $scanPaths;
         }
 
-        if (!empty($excludePatterns)) {
-            $this->config['quality-tools']['paths']['exclude_patterns'] = $excludePatterns;
+        if (!empty($excludePaths)) {
+            $this->config['quality-tools']['paths']['exclude'] = $excludePaths;
         }
 
         return $this;
