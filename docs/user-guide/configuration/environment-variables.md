@@ -1,25 +1,78 @@
 # Environment Variables Guide
 
-This guide covers using environment variables in YAML configuration files to create flexible, environment-specific setups.
+This guide covers placeholders for environment variables in the YAML configuration file and the environment variables that qt reads itself.
 
 ## Overview
 
-Environment variables allow you to:
-- **Customize configuration per environment** (development, testing, production)
-- **Keep sensitive information out of version control**
-- **Share configurations across team members with different setups**
-- **Simplify CI/CD pipeline configuration**
-- **Make configurations more flexible and reusable**
+Placeholders allow you to:
+- Use different settings per environment (development, CI) with one configuration file
+- Change single values, such as the PHPStan level, without editing the file
+
+Only a fixed set of variable names can be used in placeholders, see [Allowed Variables](#allowed-variables).
 
 ## Syntax
 
-The YAML configuration system supports standard shell-style environment variable syntax:
+| Syntax | Description |
+|--------|-------------|
+| `${VAR}` | Value of `VAR` |
+| `${VAR:-default}` | Value of `VAR`, or `default` if `VAR` is not set |
+| `${VAR:default}` | Same as `${VAR:-default}` |
 
-| Syntax | Description | Behavior if Variable Missing |
-|--------|-------------|------------------------------|
-| `${VAR}` | Required variable | Throws error |
-| `${VAR:-default}` | Optional with default | Uses default value |
-| `${VAR:default}` | Alternative syntax | Same as above |
+Variable names must consist of upper-case letters, digits and underscores. Other placeholders, such as `${my_var}`, are left unchanged.
+
+### Behaviour
+
+| Case | Result |
+|------|--------|
+| Allowed variable, set | Its value |
+| Allowed variable, not set, with default | The default |
+| Allowed variable, not set, without default | An empty string |
+| Variable not allowed, without default | Error: `Access to environment variable "VAR" is not allowed for security reasons. Only allowlisted variables can be used in configuration.` |
+| Variable not allowed, with default | The default is always used, even if the variable is set |
+
+An empty string can still make the configuration invalid. For example, `name: "${PROJECT_NAME}"` with `PROJECT_NAME` not set fails with `quality-tools.project.name: Must be at least 1 characters long`.
+
+A value that contains `../`, `${...}`, `$(...)`, backticks, a pipe to a command or a redirect to a path is rejected with `Environment variable "VAR" contains potentially unsafe content`.
+
+### Values Are Inserted as Text
+
+Placeholders are replaced in the text of the file before the YAML is parsed. As a consequence:
+
+- The type of the value is decided by YAML. Leave placeholders for numbers and booleans unquoted, so that YAML reads them as numbers and booleans. A quoted placeholder such as `level: "${PHPSTAN_LEVEL:-6}"` gives the string `"6"`.
+- For boolean keys, only `true` and `false` are valid values. `yes`, `on` or `True` fail the validation with `String value found, but a boolean is required`.
+- Placeholders are also replaced inside YAML comments. A comment that contains `${VAR}` with a variable that is not allowed causes the error above.
+
+```yaml
+quality-tools:
+  project:
+    php_version: "${PHP_VERSION:-8.3}"      # String: keep the quotes
+
+  tools:
+    phpstan:
+      level: ${PHPSTAN_LEVEL:-6}            # Number: no quotes
+      memory_limit: "${PHPSTAN_MEMORY:-1G}"
+```
+
+## Allowed Variables
+
+Only the following names are read in placeholders. All other names are treated as described in [Behaviour](#behaviour).
+
+| Group | Variables |
+|-------|-----------|
+| User | `HOME`, `USER`, `USERNAME` |
+| Quality tools | `QT_PROJECT_ROOT`, `QT_VENDOR_DIR`, `QT_DEBUG_TEMP_FILES` |
+| PHP | `PHP_MEMORY_LIMIT`, `PHP_VERSION`, `PHP_BINARY` |
+| CI indicators | `CI`, `GITHUB_ACTIONS`, `GITLAB_CI`, `JENKINS_URL`, `TRAVIS`, `CIRCLECI` |
+| Project paths | `PROJECT_ROOT`, `BUILD_DIR`, `VENDOR_DIR`, `VAR_PATH`, `VENDOR_PATH`, `NODE_MODULES_PATH` |
+| Scan paths | `SCAN_PATH`, `PRIMARY_SCAN_PATH`, `SECONDARY_SCAN_PATH`, `TERTIARY_SCAN_PATH` |
+| Tool configuration files | `PHPSTAN_CONFIG_PATH`, `RECTOR_CONFIG_PATH`, `PHP_CS_FIXER_CONFIG_PATH`, `FRACTOR_CONFIG_PATH` |
+| Project | `PROJECT_NAME`, `TYPO3_VERSION` |
+| PHPStan | `PHPSTAN_LEVEL`, `PHPSTAN_MEMORY`, `PHPSTAN_ENABLED`, `MEMORY_LIMIT` |
+| Rector | `RECTOR_LEVEL`, `RECTOR_ENABLED`, `RECTOR_DRY_RUN` |
+| PHP CS Fixer | `PHP_CS_FIXER_ENABLED`, `PHP_CS_FIXER_PRESET`, `PHP_CS_FIXER_CACHE` |
+| Output and performance | `OUTPUT_VERBOSITY`, `OUTPUT_COLORS`, `PARALLEL_ENABLED`, `MAX_PROCESSES`, `CACHE_ENABLED` |
+
+The list also contains a few names that are only used by the test suite of this package; they are not listed here. The names are not bound to a key: `PHPSTAN_LEVEL` can be used anywhere in the file. Some keys that these names suggest currently have no effect, for example `tools.<tool>.enabled`, `output.*`, `performance.*`, `tools.rector.dry_run`, `tools.php-cs-fixer.preset` and `tools.php-cs-fixer.cache`. See the [Configuration Reference](reference.md).
 
 ## Basic Usage Examples
 
@@ -28,16 +81,12 @@ The YAML configuration system supports standard shell-style environment variable
 ```yaml
 quality-tools:
   project:
-    name: "${PROJECT_NAME}"
     php_version: "${PHP_VERSION}"
-    typo3_version: "${TYPO3_VERSION}"
 ```
 
 **Environment:**
 ```bash
-export PROJECT_NAME="my-awesome-project"
 export PHP_VERSION="8.3"
-export TYPO3_VERSION="13.4"
 ```
 
 ### Variables with Defaults
@@ -45,345 +94,99 @@ export TYPO3_VERSION="13.4"
 ```yaml
 quality-tools:
   project:
-    name: "${PROJECT_NAME:-default-project}"
     php_version: "${PHP_VERSION:-8.3}"
-    typo3_version: "${TYPO3_VERSION:-13.4}"
 
   tools:
     phpstan:
-      level: "${PHPSTAN_LEVEL:-6}"
+      level: ${PHPSTAN_LEVEL:-6}
       memory_limit: "${PHPSTAN_MEMORY:-1G}"
 ```
 
-This configuration works even without any environment variables set, using the default values.
+This configuration works without any environment variables set, using the default values.
 
-## Type-Safe Variable Conversion
+### Scan Paths
 
-Environment variables are automatically converted to the correct data types:
-
-### String Values
-```yaml
-quality-tools:
-  project:
-    name: "${PROJECT_NAME:-my-project}"  # Remains string
-```
-
-### Integer Values
-```yaml
-quality-tools:
-  tools:
-    phpstan:
-      level: "${PHPSTAN_LEVEL:-6}"  # Converted to integer
-
-  performance:
-    max_processes: "${MAX_PROCESSES:-4}"  # Converted to integer
-```
-
-### Boolean Values
-```yaml
-quality-tools:
-  tools:
-    rector:
-      enabled: "${ENABLE_RECTOR:-true}"  # Converted to boolean
-
-  output:
-    colors: "${ENABLE_COLORS:-false}"  # Converted to boolean
-
-  performance:
-    parallel: "${ENABLE_PARALLEL:-1}"  # "1" becomes true, "0" becomes false
-```
-
-**Supported boolean values:**
-- **True**: `"true"`, `"1"`, `"yes"`, `"on"`
-- **False**: `"false"`, `"0"`, `"no"`, `"off"`
-
-### Array Values (Advanced)
 ```yaml
 quality-tools:
   paths:
     scan:
-      - "${SCAN_PATH_1:-packages/}"
-      - "${SCAN_PATH_2:-config/system/}"
-    exclude:
-      - "${EXCLUDE_PATH_1:-var/}"
-      - "${EXCLUDE_PATH_2:-vendor/}"
+      - "${PRIMARY_SCAN_PATH:-packages/}"
+      - "${SECONDARY_SCAN_PATH:-config/system/}"
+
+  tools:
+    phpstan:
+      paths:
+        scan:
+          - "${PRIMARY_SCAN_PATH:-packages/}"
+          - "${TERTIARY_SCAN_PATH:-Tests/}"
 ```
+
+Do not use a placeholder without default for an optional list entry: if the variable is not set, the entry is an empty string.
 
 ## Environment-Specific Configurations
 
-### Development Environment
-
 **Configuration:**
 ```yaml
 quality-tools:
-  project:
-    name: "${PROJECT_NAME:-dev-project}"
-
   tools:
     rector:
-      enabled: "${ENABLE_RECTOR:-true}"
-      dry_run: "${RECTOR_DRY_RUN:-true}"  # Always dry-run in dev
+      level: "${RECTOR_LEVEL:-typo3-13}"
 
     phpstan:
-      level: "${PHPSTAN_LEVEL:-5}"  # Lower level for faster development
-      memory_limit: "${PHPSTAN_MEMORY:-512M}"
-
-  output:
-    verbosity: "${OUTPUT_VERBOSITY:-verbose}"
-    colors: "${ENABLE_COLORS:-true}"
-
-  performance:
-    parallel: "${ENABLE_PARALLEL:-false}"  # Easier debugging
+      level: ${PHPSTAN_LEVEL:-6}
+      memory_limit: "${PHPSTAN_MEMORY:-1G}"
 ```
 
-**Environment file (.env.development):**
+**Development (.env.development):**
 ```bash
-PROJECT_NAME="my-project-dev"
-ENABLE_RECTOR="true"
-RECTOR_DRY_RUN="true"
 PHPSTAN_LEVEL="5"
 PHPSTAN_MEMORY="512M"
-OUTPUT_VERBOSITY="verbose"
-ENABLE_COLORS="true"
-ENABLE_PARALLEL="false"
 ```
 
-### Testing Environment
-
-**Environment file (.env.testing):**
+**CI (.env.ci):**
 ```bash
-PROJECT_NAME="my-project-test"
-ENABLE_RECTOR="true"
-RECTOR_DRY_RUN="false"
-PHPSTAN_LEVEL="7"
-PHPSTAN_MEMORY="1G"
-OUTPUT_VERBOSITY="normal"
-ENABLE_COLORS="false"
-ENABLE_PARALLEL="true"
-```
-
-### Production Analysis
-
-**Environment file (.env.production):**
-```bash
-PROJECT_NAME="my-project-prod"
-ENABLE_RECTOR="true"
-RECTOR_DRY_RUN="true"
 PHPSTAN_LEVEL="8"
 PHPSTAN_MEMORY="2G"
-OUTPUT_VERBOSITY="normal"
-ENABLE_COLORS="false"
-ENABLE_PARALLEL="true"
-MAX_PROCESSES="8"
 ```
 
-### CI/CD Environment
-
-**Configuration:**
+**GitLab CI:**
 ```yaml
-quality-tools:
-  project:
-    name: "${CI_PROJECT_NAME:-ci-project}"
-
-  tools:
-    rector:
-      enabled: "${CI_ENABLE_RECTOR:-true}"
-      dry_run: true  # Always dry-run in CI
-
-    phpstan:
-      level: "${CI_PHPSTAN_LEVEL:-8}"  # Strict in CI
-      memory_limit: "${CI_MEMORY_LIMIT:-2G}"
-
-  output:
-    colors: false  # No colors in CI logs
-    progress: false  # No progress bars in CI
-    verbosity: "${CI_VERBOSITY:-normal}"
-
-  performance:
-    parallel: "${CI_ENABLE_PARALLEL:-true}"
-    max_processes: "${CI_PROCESSORS:-4}"
-    cache_enabled: "${CI_ENABLE_CACHE:-false}"
+variables:
+  PHPSTAN_LEVEL: "8"
+  PHPSTAN_MEMORY: "2G"
 ```
 
-**CI Environment Variables:**
-```bash
-# GitLab CI
-CI_PROJECT_NAME="$CI_PROJECT_NAME"
-CI_PHPSTAN_LEVEL="8"
-CI_MEMORY_LIMIT="4G"
-CI_PROCESSORS="$CI_PROCESSOR_COUNT"
-CI_ENABLE_PARALLEL="true"
-CI_ENABLE_CACHE="false"
-
-# GitHub Actions
-CI_PROJECT_NAME="$GITHUB_REPOSITORY"
-CI_PROCESSORS="2"  # GitHub Actions default
-```
-
-## Advanced Patterns
-
-### Conditional Tool Enablement
-
+**GitHub Actions:**
 ```yaml
-quality-tools:
-  tools:
-    rector:
-      enabled: "${ENABLE_RECTOR:-true}"
-
-    phpstan:
-      enabled: "${ENABLE_PHPSTAN:-true}"
-      level: "${PHPSTAN_LEVEL:-6}"
-
-    php-cs-fixer:
-      enabled: "${ENABLE_PHP_CS_FIXER:-true}"
-
-    fractor:
-      enabled: "${ENABLE_FRACTOR:-false}"  # Disabled by default
-```
-
-**Environment file (.env.minimal):**
-```bash
-# Minimal analysis for quick checks
-ENABLE_RECTOR="false"
-ENABLE_PHPSTAN="true"
-ENABLE_PHP_CS_FIXER="false"
-ENABLE_FRACTOR="false"
-```
-
-### Memory Scaling by Project Size
-
-```yaml
-quality-tools:
-  tools:
-    phpstan:
-      level: "${PHPSTAN_LEVEL:-6}"
-      memory_limit: "${PHPSTAN_MEMORY:-1G}"
-
-    rector:
-      enabled: "${ENABLE_RECTOR:-true}"
-      # Memory will be calculated automatically, but can override
-
-  performance:
-    parallel: "${ENABLE_PARALLEL:-true}"
-    max_processes: "${MAX_PROCESSES:-4}"
-```
-
-**Environment files for different project sizes:**
-
-**.env.small:**
-```bash
-PHPSTAN_MEMORY="512M"
-MAX_PROCESSES="2"
-ENABLE_PARALLEL="false"
-```
-
-**.env.medium:**
-```bash
-PHPSTAN_MEMORY="1G"
-MAX_PROCESSES="4"
-ENABLE_PARALLEL="true"
-```
-
-**.env.large:**
-```bash
-PHPSTAN_MEMORY="2G"
-MAX_PROCESSES="8"
-ENABLE_PARALLEL="true"
-```
-
-### Path Customization
-
-```yaml
-quality-tools:
-  paths:
-    scan:
-      - "${SCAN_PATH_1:-packages/}"
-      - "${SCAN_PATH_2:-config/system/}"
-      - "${ADDITIONAL_SCAN_PATH}"  # Optional additional path
-    exclude:
-      - "${EXCLUDE_PATH_1:-var/}"
-      - "${EXCLUDE_PATH_2:-vendor/}"
-      - "${EXCLUDE_PATH_3:-node_modules/}"
-
-  tools:
-    phpstan:
-      paths:  # PHPStan-specific paths
-        - "${PHPSTAN_PATH_1:-packages/}"
-        - "${PHPSTAN_PATH_2:-Tests/}"
-```
-
-**Environment:**
-```bash
-# Standard paths
-SCAN_PATH_1="packages/"
-SCAN_PATH_2="config/system/"
-
-# Additional path for some environments
-ADDITIONAL_SCAN_PATH="legacy/"
-
-# PHPStan-specific paths
-PHPSTAN_PATH_1="packages/"
-PHPSTAN_PATH_2="Tests/"
+env:
+  PHPSTAN_LEVEL: "8"
+  PHPSTAN_MEMORY: "2G"
 ```
 
 ## Working with .env Files
 
-### Loading Environment Files
+qt does not read `.env` files. Export the variables in the shell before running qt:
 
 ```bash
-# Method 1: Export before running commands
-export $(cat .env.development | xargs)
+# Method 1: Export all assignments of the file
+set -a
+source .env.development
+set +a
 vendor/bin/qt config:show
 
-# Method 2: Use with env command
-env $(cat .env.testing | xargs) vendor/bin/qt lint:phpstan
-
-# Method 3: Source the file
-source .env.production
-vendor/bin/qt fix:rector
+# Method 2: Pass the variables to a single command
+env $(cat .env.ci | xargs) vendor/bin/qt lint:phpstan
 ```
 
-### Example .env Files
+A plain `source .env.development` without `set -a` only sets shell variables; they are not passed to qt.
 
-**.env.base (common settings):**
+Several files can be combined, the later one overrides the earlier one:
+
 ```bash
-# Project configuration
-PROJECT_NAME="my-typo3-project"
-PHP_VERSION="8.3"
-TYPO3_VERSION="13.4"
-
-# Common tool settings
-ENABLE_RECTOR="true"
-ENABLE_PHPSTAN="true"
-ENABLE_PHP_CS_FIXER="true"
-
-# Output settings
-ENABLE_COLORS="true"
-```
-
-**.env.development:**
-```bash
-# Include base settings, then override
-# Source: source .env.base && source .env.development
-
-# Development-specific settings
-PHPSTAN_LEVEL="5"
-PHPSTAN_MEMORY="512M"
-OUTPUT_VERBOSITY="verbose"
-ENABLE_PARALLEL="false"
-RECTOR_DRY_RUN="true"
-```
-
-**.env.ci:**
-```bash
-# CI-specific settings
-PHPSTAN_LEVEL="8"
-PHPSTAN_MEMORY="2G"
-OUTPUT_VERBOSITY="normal"
-ENABLE_COLORS="false"
-ENABLE_PARALLEL="true"
-MAX_PROCESSES="4"
-CI_ENABLE_CACHE="false"
+set -a
+source .env.base
+source .env.development
+set +a
 ```
 
 ## Docker Integration
@@ -392,15 +195,12 @@ CI_ENABLE_CACHE="false"
 
 ```yaml
 # docker-compose.yml
-version: '3.8'
 services:
   quality-tools:
     image: php:8.3-cli
     environment:
-      - PROJECT_NAME=docker-project
       - PHPSTAN_LEVEL=6
       - PHPSTAN_MEMORY=1G
-      - ENABLE_PARALLEL=true
     volumes:
       - .:/app
     working_dir: /app
@@ -410,215 +210,83 @@ services:
 ### Dockerfile
 
 ```dockerfile
-# Dockerfile
 FROM php:8.3-cli
 
-# Set default environment variables
-ENV PROJECT_NAME="docker-project"
 ENV PHPSTAN_LEVEL="6"
 ENV PHPSTAN_MEMORY="1G"
-ENV ENABLE_PARALLEL="true"
-ENV ENABLE_COLORS="false"
-
-# Allow override at runtime
-ARG BUILD_ENV=production
-ENV BUILD_ENVIRONMENT=$BUILD_ENV
 
 COPY . /app
 WORKDIR /app
 
-# Install quality tools
-RUN composer install --dev
+# Install dependencies, including the dev requirements
+RUN composer install
 
-# Run quality checks
 CMD ["vendor/bin/qt", "lint:phpstan"]
 ```
 
-## Security Considerations
+## Variables Read by qt
 
-### Sensitive Information
+Apart from the placeholders, qt reads these environment variables itself:
 
-**Never put sensitive information directly in YAML files:**
-
-```yaml
-# DON'T DO THIS
-quality-tools:
-  project:
-    name: "secret-project-x"
-    api_key: "abc123-secret-key"  # Don't put secrets in config
-```
-
-**Use environment variables for sensitive data:**
-
-```yaml
-# DO THIS INSTEAD
-quality-tools:
-  project:
-    name: "${PROJECT_NAME}"
-    # External services config (if needed)
-    api_key: "${API_KEY}"  # Will be loaded from environment
-```
-
-### Environment File Security
-
-```bash
-# Add to .gitignore
-echo ".env*" >> .gitignore
-echo "!.env.example" >> .gitignore
-
-# Create example file for team
-cp .env.development .env.example
-# Remove sensitive values from .env.example
-```
-
-### CI/CD Secrets
-
-```yaml
-# GitHub Actions
-env:
-  PROJECT_NAME: ${{ github.event.repository.name }}
-  PHPSTAN_LEVEL: "8"
-  API_KEY: ${{ secrets.API_KEY }}  # Use GitHub secrets
-
-# GitLab CI
-variables:
-  PROJECT_NAME: $CI_PROJECT_NAME
-  PHPSTAN_LEVEL: "8"
-  # API_KEY set in GitLab CI/CD variables
-```
+| Variable | Effect |
+|----------|--------|
+| `QT_PROJECT_ROOT` | Project root to use instead of the detected one. Must be an existing directory. |
+| `COMPOSER_VENDOR_DIR` | Vendor directory, absolute or relative to the project root. Used if it exists and is valid for the project. |
+| `QT_DEBUG_TEMP_FILES` | `1` logs the creation of temporary configuration files. |
+| `QT_DEBUG` | `true` prints a stack trace for unexpected errors. |
 
 ## Debugging Environment Variables
 
-### Check Variable Resolution
-
 ```bash
-# Show resolved configuration
+# Check that the variable is exported
+printenv PHPSTAN_LEVEL
+
+# Show the configuration after substitution
 vendor/bin/qt config:show
 
-# Show with sources (verbose)
-vendor/bin/qt config:show -v
-
-# Show as JSON for easier parsing
+# Show it as JSON, also to check the value types
 vendor/bin/qt config:show --format=json
-```
-
-### Debug Specific Variables
-
-```bash
-# Check if variables are set
-echo "PROJECT_NAME: $PROJECT_NAME"
-echo "PHPSTAN_LEVEL: $PHPSTAN_LEVEL"
-
-# Check what the configuration sees
-vendor/bin/qt config:show | grep -A 10 "project:"
-
-# Test variable interpolation
-echo "Resolved project name: ${PROJECT_NAME:-default-name}"
 ```
 
 ### Common Issues and Solutions
 
-1. **Variable not found error**
-   ```bash
-   # Error: Environment variable "PROJECT_NAME" is not set
+1. **"Access to environment variable ... is not allowed"**
 
-   # Solution: Set the variable or add a default
-   export PROJECT_NAME="my-project"
-   # Or in YAML: "${PROJECT_NAME:-default-project}"
-   ```
+   The name is not in [Allowed Variables](#allowed-variables). Use an allowed name. Check also YAML comments for placeholders.
 
-2. **Boolean conversion issues**
-   ```bash
-   # Variable set but not converting to boolean
-   export ENABLE_PARALLEL="True"  # Capital T won't work
-   export ENABLE_PARALLEL="true"  # Lowercase works
-   ```
+2. **The variable is set, but the default is used**
 
-3. **Type conversion problems**
-   ```bash
-   # Integer expected but string provided
-   export PHPSTAN_LEVEL="six"     # Won't work
-   export PHPSTAN_LEVEL="6"       # Works
-   ```
+   The name is not in [Allowed Variables](#allowed-variables), or the variable is not exported (see [Working with .env Files](#working-with-env-files)).
 
-## Best Practices
+3. **"String value found, but a boolean is required" or "... an integer is required"**
 
-### Organization
+   Remove the quotes around the placeholder, and use `true` or `false` for booleans and digits for numbers (`6`, not `six`).
 
-1. **Use consistent naming conventions**
-   ```bash
-   # Good: Consistent prefixes
-   PROJECT_NAME="my-project"
-   PROJECT_VERSION="1.0.0"
+4. **"Must be at least 1 characters long" or a pattern error**
 
-   # Good: Tool-specific prefixes
-   PHPSTAN_LEVEL="6"
-   PHPSTAN_MEMORY="1G"
+   An allowed variable without default is not set and was replaced by an empty string. Set the variable or add a default.
 
-   RECTOR_ENABLED="true"
-   RECTOR_DRY_RUN="false"
-   ```
+## Documenting Variables
 
-2. **Group related variables**
-   ```bash
-   # Project settings
-   PROJECT_NAME="my-project"
-   PROJECT_ENV="development"
-
-   # PHPStan settings
-   PHPSTAN_LEVEL="6"
-   PHPSTAN_MEMORY="1G"
-   PHPSTAN_ENABLED="true"
-
-   # Output settings
-   OUTPUT_COLORS="true"
-   OUTPUT_VERBOSITY="normal"
-   ```
-
-### Documentation
-
-Document your environment variables:
+List the variables a configuration uses at the top of the file. Do not write placeholders in these comments, they are replaced as well:
 
 ```yaml
 # .quality-tools.yaml
 # Environment variables used:
-# - PROJECT_NAME: Project name (default: "default-project")
-# - PHP_VERSION: PHP version (default: "8.3")
 # - PHPSTAN_LEVEL: PHPStan analysis level (default: 6)
-# - PHPSTAN_MEMORY: PHPStan memory limit (default: "1G")
-# - ENABLE_PARALLEL: Enable parallel processing (default: true)
+# - PHPSTAN_MEMORY: PHPStan memory limit (default: 1G)
 
 quality-tools:
-  project:
-    name: "${PROJECT_NAME:-default-project}"
-    php_version: "${PHP_VERSION:-8.3}"
-  # ... rest of configuration
+  tools:
+    phpstan:
+      level: ${PHPSTAN_LEVEL:-6}
+      memory_limit: "${PHPSTAN_MEMORY:-1G}"
 ```
 
-Create an example file:
+Provide an example file for your team:
 
 ```bash
 # .env.example
-# Copy to .env and customize for your environment
-
-# Project Configuration
-PROJECT_NAME="my-project"
-PHP_VERSION="8.3"
-TYPO3_VERSION="13.4"
-
-# Tool Configuration
 PHPSTAN_LEVEL="6"
 PHPSTAN_MEMORY="1G"
-ENABLE_RECTOR="true"
-RECTOR_DRY_RUN="false"
-
-# Performance
-ENABLE_PARALLEL="true"
-MAX_PROCESSES="4"
-
-# Output
-OUTPUT_VERBOSITY="normal"
-ENABLE_COLORS="true"
 ```
-
-This guide provides comprehensive coverage of environment variable usage in the YAML configuration system, from basic syntax to advanced patterns and best practices.

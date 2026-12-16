@@ -1,22 +1,22 @@
 # Configuration Troubleshooting Guide
 
-This guide helps you diagnose and fix common issues with the unified YAML configuration system.
+This guide helps you diagnose and fix common issues with the YAML configuration.
 
 ## Quick Diagnosis Commands
 
 When encountering configuration issues, start with these diagnostic commands:
 
 ```bash
-# Check if configuration file exists and is found
+# Validate the configuration file in the project root
 vendor/bin/qt config:validate
 
-# Show resolved configuration from all sources
+# Show the resolved configuration and the files it was loaded from
 vendor/bin/qt config:show -v
 
-# Show configuration in JSON format for debugging
+# Show configuration in JSON format
 vendor/bin/qt config:show --format=json
 
-# Test a specific tool with current configuration
+# Run a tool and show the paths and memory limit qt uses
 vendor/bin/qt lint:phpstan --verbose
 ```
 
@@ -25,7 +25,7 @@ vendor/bin/qt lint:phpstan --verbose
 ### 1. Configuration File Not Found
 
 **Symptoms:**
-- Warning: "No YAML configuration file found in project root"
+- `config:validate` reports "No YAML configuration file found in project root."
 - Tools use default settings instead of your configuration
 
 **Diagnosis:**
@@ -34,7 +34,7 @@ vendor/bin/qt lint:phpstan --verbose
 pwd
 ls -la .quality-tools.yaml
 
-# Check what the loader is looking for
+# Show which files were loaded ("Source: ..." lines)
 vendor/bin/qt config:show -v
 ```
 
@@ -51,16 +51,24 @@ vendor/bin/qt config:show -v
    - Alternative: `quality-tools.yml`
 
 3. **Check file location:**
-   ```bash
-   # File must be in project root, not subdirectory
-   mv config/.quality-tools.yaml ./.quality-tools.yaml
-   ```
+   The configuration is read from the project root. Files with the same names
+   in `config/` (for example `config/.quality-tools.yaml`) are also read, with
+   lower precedence than the files in the project root. `config:validate` only
+   checks the files in the project root; use `config:show -v` to see all
+   loaded files.
+
+   See [Project Detection](../project-detection.md) for how qt finds the
+   project root.
 
 ### 2. Configuration Validation Errors
 
 **Symptoms:**
-- Error: "Invalid configuration in .quality-tools.yaml"
-- Validation fails with specific error messages
+- An error like:
+  ```
+  Unexpected Error: Configuration file error [/path/to/project/.quality-tools.yaml]: Failed to load YAML configuration: Configuration file error [/path/to/project/.quality-tools.yaml]: Invalid configuration:
+  quality-tools.tools: The property php-stan is not defined and the definition does not allow additional properties
+  ```
+- Each line after "Invalid configuration:" names the property and the problem
 
 **Diagnosis:**
 ```bash
@@ -87,13 +95,16 @@ quality-tools:
 ```
 
 #### Type Mismatches
+
+The validator converts compatible values, so `level: "6"` and
+`enabled: "true"` are accepted. Values that cannot be converted are reported:
+
 ```yaml
 # WRONG
 quality-tools:
   tools:
     phpstan:
-      level: "6"     # Should be integer, not string
-      enabled: "true" # Should be boolean, not string
+      level: six   # "String value found, but an integer is required"
 ```
 
 ```yaml
@@ -101,8 +112,7 @@ quality-tools:
 quality-tools:
   tools:
     phpstan:
-      level: 6       # Integer
-      enabled: true  # Boolean
+      level: 6
 ```
 
 #### Invalid Enum Values
@@ -111,7 +121,7 @@ quality-tools:
 quality-tools:
   tools:
     rector:
-      level: "typo3-14"  # Not a valid level
+      level: "typo3-10"  # Not a valid level
 
   output:
     verbosity: "loud"    # Not a valid verbosity level
@@ -122,11 +132,14 @@ quality-tools:
 quality-tools:
   tools:
     rector:
-      level: "typo3-13"  # Valid: typo3-13, typo3-12, typo3-11
+      level: "typo3-14"  # Valid: typo3-11, typo3-12, typo3-13, typo3-14
 
   output:
-    verbosity: "verbose" # Valid: quiet, normal, verbose, debug
+    verbosity: "verbose" # Valid: quiet, normal, verbose, very-verbose, debug
 ```
+
+qt ships Rector configurations for `typo3-13` and `typo3-14`. With `typo3-11`
+or `typo3-12`, the generic `config/rector.php` of the package is used.
 
 #### Range Violations
 ```yaml
@@ -134,10 +147,10 @@ quality-tools:
 quality-tools:
   tools:
     phpstan:
-      level: 15  # Maximum is 9
+      level: 15  # "Must have a maximum value less than or equal to 9"
 
   performance:
-    max_processes: 50  # Maximum is 16
+    max_processes: 50  # "Must have a maximum value less than or equal to 16"
 ```
 
 ```yaml
@@ -154,8 +167,18 @@ quality-tools:
 ### 3. Environment Variable Issues
 
 **Symptoms:**
-- Error: "Environment variable 'VAR_NAME' is not set and no default value provided"
-- Variables not being substituted correctly
+- Error: `Access to environment variable "NAME" is not allowed for security reasons. Only allowlisted variables can be used in configuration.`
+- A value is empty or uses the default although the variable is set
+
+**Behaviour:**
+- Only allowlisted variables can be used, see
+  [Allowed Variables](environment-variables.md#allowed-variables).
+- A variable that is not allowlisted causes the error above. If the
+  reference has a default (`${NAME:-default}`), the default is used instead,
+  even if the variable is set.
+- An allowlisted variable that is not set becomes an empty string, or the
+  default if one is given. This can lead to validation errors such as
+  `quality-tools.project.name: Must be at least 1 characters long`.
 
 **Diagnosis:**
 ```bash
@@ -169,43 +192,37 @@ vendor/bin/qt config:show | grep -A 5 "project:"
 
 **Solutions:**
 
-1. **Missing required variables:**
+1. **Unset variables:**
    ```bash
-   # Error with ${PROJECT_NAME}
+   # Set the variable
    export PROJECT_NAME="my-project"
 
-   # Or add default in YAML
+   # Or add a default in YAML
    name: "${PROJECT_NAME:-default-project}"
    ```
 
-2. **Variable syntax issues:**
+2. **Variable syntax:**
    ```yaml
    # WRONG
-   name: "$PROJECT_NAME"         # Missing braces
-   name: "${PROJECT_NAME}"       # Missing default, will fail if unset
+   name: "$PROJECT_NAME"         # Missing braces, used as literal text
    name: "${PROJECT-NAME:-def}"  # Hyphens not allowed in variable names
 
    # CORRECT
-   name: "${PROJECT_NAME:-default}"  # Correct syntax with default
+   name: "${PROJECT_NAME}"           # Empty string if unset
+   name: "${PROJECT_NAME:-default}"  # Default if unset
    ```
 
-3. **Type conversion issues:**
+3. **Values that do not match the schema:**
    ```bash
-   # Wrong: Boolean values
-   export ENABLE_PARALLEL="True"    # Capital T won't work
-   export ENABLE_PARALLEL="1"       # Will work (converted to true)
-   export ENABLE_PARALLEL="true"    # Will work
-
-   # Wrong: Numeric values
-   export PHPSTAN_LEVEL="six"       # Won't work
-   export PHPSTAN_LEVEL="6"         # Will work
+   export PHPSTAN_LEVEL="six"       # Rejected: an integer is required
+   export PHPSTAN_LEVEL="6"         # Accepted
    ```
 
 ### 4. YAML Syntax Errors
 
 **Symptoms:**
-- Error: "Configuration file must contain valid YAML data"
-- Parsing errors with line numbers
+- Error with the parser message and line number, for example
+  `Failed to load YAML configuration: Indentation problem at line 4 (near " php_version: "8.3"").`
 
 **Common YAML syntax issues:**
 
@@ -234,37 +251,23 @@ quality-tools:
       level: 6
 ```
 
-#### Quote Issues
-```yaml
-# WRONG
-quality-tools:
-  project:
-    name: my project with spaces  # Needs quotes
-    php_version: 8.3              # Should be string
+#### Version Numbers
 
-  tools:
-    rector:
-      level: typo3-13  # Needs quotes due to hyphen
-```
+Quote version numbers. Unquoted, YAML reads them as numbers, so `8.10` would
+become `8.1`:
 
 ```yaml
-# CORRECT
 quality-tools:
   project:
-    name: "my project with spaces"
     php_version: "8.3"
-
-  tools:
-    rector:
-      level: "typo3-13"
 ```
 
-#### Array Syntax Errors
+#### Lists
 ```yaml
 # WRONG
 quality-tools:
   paths:
-    scan: packages/, config/  # Not valid YAML array syntax
+    scan: packages/, config/  # A single string, not a list
 ```
 
 ```yaml
@@ -276,12 +279,14 @@ quality-tools:
       - "config/"
 ```
 
+`config:validate` does not report the string form; commands then fail with
+`implode(): Argument #2 ($array) must be of type ?array, string given`.
+
 ### 5. Tool Behavior Issues
 
 **Symptoms:**
 - Tools not using configuration settings
 - Unexpected tool behavior
-- Performance issues
 
 **Diagnosis:**
 ```bash
@@ -290,29 +295,31 @@ vendor/bin/qt config:show | grep -A 10 "phpstan:"
 
 # Run tool with verbose output
 vendor/bin/qt lint:phpstan --verbose
-
-# Check if tool is enabled
-vendor/bin/qt config:show | grep -A 1 "enabled:"
 ```
+
+**Notes:**
+- `tools.<tool>.enabled` is accepted but not read: a tool command runs even if
+  `enabled: false` is set.
+- The `output` and `performance` sections are accepted but not read by the
+  tool commands.
 
 **Solutions:**
 
 1. **Tool not using configuration:**
    ```bash
-   # Verify tool is enabled
-   vendor/bin/qt config:show | grep -A 5 "phpstan:"
-
    # Check for typos in tool names
    vendor/bin/qt config:validate
    ```
 
-2. **Memory limit issues:**
+2. **Memory limit issues (PHPStan):**
    ```yaml
    quality-tools:
      tools:
        phpstan:
          memory_limit: "2G"  # Increase if analysis fails with memory errors
    ```
+   For the other tools, qt calculates the memory limit; see
+   [Memory Calculation](../optimization.md#memory-calculation).
 
 3. **Path configuration issues:**
    ```yaml
@@ -320,52 +327,35 @@ vendor/bin/qt config:show | grep -A 1 "enabled:"
      paths:
        scan:
          - "packages/"     # Ensure paths exist
-         - "src/"          # Check relative to project root
+         - "src/"          # Relative to project root
    ```
+   See [Configuration Reference](reference.md) for the path options.
 
 ### 6. Performance Problems
 
 **Symptoms:**
 - Slow tool execution
 - High memory usage
-- System becoming unresponsive
 
 **Diagnosis:**
 ```bash
-# Check current performance settings
-vendor/bin/qt config:show | grep -A 10 "performance:"
-
-# Run with single process for debugging
-vendor/bin/qt lint:phpstan --no-optimization
+# Show the paths and memory limit qt uses
+vendor/bin/qt lint:phpstan --verbose
 ```
 
 **Solutions:**
 
-1. **Reduce parallelism:**
-   ```yaml
-   quality-tools:
-     performance:
-       parallel: false  # Disable for debugging
-       max_processes: 2  # Reduce for systems with limited resources
+1. **Reduce the scanned paths:**
+   ```bash
+   vendor/bin/qt lint:phpstan --path=packages/my_extension
    ```
 
-2. **Adjust memory limits:**
+2. **Adjust the PHPStan memory limit:**
    ```yaml
    quality-tools:
      tools:
        phpstan:
-         memory_limit: "512M"  # Reduce for smaller projects
-   ```
-
-3. **Enable caching:**
-   ```yaml
-   quality-tools:
-     performance:
-       cache_enabled: true
-
-     tools:
-       php-cs-fixer:
-         cache: true
+         memory_limit: "512M"
    ```
 
 ### 7. Global vs Project Configuration Issues
@@ -387,8 +377,9 @@ cat ~/.quality-tools.yaml
 **Configuration Precedence:**
 1. Package defaults (lowest)
 2. Global user config (`~/.quality-tools.yaml`)
-3. Project config (`.quality-tools.yaml`)
-4. CLI overrides (highest)
+3. Configuration in `config/` (`config/.quality-tools.yaml` and others)
+4. Project config (`.quality-tools.yaml` in the project root)
+5. Command line options (highest)
 
 **Solutions:**
 
@@ -415,54 +406,42 @@ cat ~/.quality-tools.yaml
 **Symptoms:**
 - Custom configuration file not being loaded
 - Tool using default config instead of custom
-- `config_file` setting being ignored
 
 **Diagnosis:**
 ```bash
 # Check if custom config file exists
 ls -la custom/rector.php
 
-# Run tool with verbose to see configuration discovery
-vendor/bin/qt lint:rector --verbose
-
 # Check resolved configuration
 vendor/bin/qt config:show --format=json | grep config_file
 ```
 
+**Order of configuration files for a tool:**
+1. `--config` command line option
+2. `tools.<tool>.config_file` in the YAML configuration
+3. Auto-discovered file, for example `rector.php` or `phpstan.neon` in the
+   project root
+4. The configuration shipped with the package
+
 **Common Problems:**
 
 1. **File path is incorrect:**
+   Relative paths are resolved against the project root; absolute paths also
+   work. If the file does not exist, the setting is ignored.
    ```yaml
-   # Wrong - absolute path
    quality-tools:
      tools:
        rector:
-         config_file: "/absolute/path/rector.php"  # Avoid absolute paths
-
-   # Correct - relative to project root
-   quality-tools:
-     tools:
-       rector:
-         config_file: "custom/rector.php"  # Relative path
+         config_file: "custom/rector.php"
    ```
 
-2. **Auto-discovery takes precedence:**
-   ```bash
-   # If rector.php exists in project root, it's auto-discovered
-   ls -la rector.php
-
-   # Solution: Either rename/remove auto-discovered file
-   # Or use --config command line option
-   vendor/bin/qt lint:rector --config=custom/rector.php
-   ```
-
-3. **Config file syntax errors:**
+2. **Config file syntax errors:**
    ```bash
    # Validate PHP syntax for PHP configs
    php -l custom/rector.php
 
-   # Check YAML syntax for YAML configs
-   vendor/bin/qt config:validate  # For .quality-tools.yaml
+   # Check YAML syntax for .quality-tools.yaml
+   vendor/bin/qt config:validate
    ```
 
 **Solutions:**
@@ -498,7 +477,7 @@ When facing configuration issues, follow this systematic approach:
 ```bash
 # Step 1: Verify file exists and location
 pwd
-ls -la .quality-tools.*
+ls -la .quality-tools.* config/.quality-tools.* config/quality-tools.*
 
 # Step 2: Validate syntax and schema
 vendor/bin/qt config:validate
@@ -519,11 +498,14 @@ ls -la ~/.quality-tools.yaml
 
 ### Isolation Testing
 
-Test configuration in isolation:
+qt has no option to load a different YAML file. To test a configuration in
+isolation, put it into an empty directory with a `composer.json` and point
+`QT_PROJECT_ROOT` to it:
 
 ```bash
-# Create minimal test configuration
-cat > test-config.yaml << 'EOF'
+mkdir -p /tmp/qt-test
+echo '{}' > /tmp/qt-test/composer.json
+cat > /tmp/qt-test/.quality-tools.yaml << 'EOF'
 quality-tools:
   project:
     name: "test-project"
@@ -532,21 +514,22 @@ quality-tools:
       level: 6
 EOF
 
-# Test with specific config
-vendor/bin/qt lint:phpstan --config=test-config.yaml
+QT_PROJECT_ROOT=/tmp/qt-test vendor/bin/qt config:validate
+QT_PROJECT_ROOT=/tmp/qt-test vendor/bin/qt config:show
 ```
 
 ### Environment Variable Testing
 
 ```bash
-# Test variable substitution
-export TEST_PROJECT="test-value"
-echo "quality-tools:
+# Use an allowlisted variable in the test configuration
+cat > /tmp/qt-test/.quality-tools.yaml << 'EOF'
+quality-tools:
   project:
-    name: \"\${TEST_PROJECT:-default}\"" > test-env-config.yaml
+    name: "${PROJECT_NAME:-default}"
+EOF
 
 # Check resolution
-vendor/bin/qt config:show --config=test-env-config.yaml
+PROJECT_NAME="test-value" QT_PROJECT_ROOT=/tmp/qt-test vendor/bin/qt config:show
 ```
 
 ## Performance Troubleshooting
@@ -562,45 +545,24 @@ vendor/bin/qt config:show --config=test-env-config.yaml
 quality-tools:
   tools:
     phpstan:
-      memory_limit: "2G"  # Increase memory limit
-
-  performance:
-    parallel: false      # Disable parallel processing
+      memory_limit: "2G"  # Increase memory limit (PHPStan only)
 ```
 
-### CPU/Process Issues
-
-**Symptoms:**
-- System becomes unresponsive
-- Very slow tool execution
-
-**Solutions:**
-```yaml
-quality-tools:
-  performance:
-    max_processes: 2     # Reduce concurrent processes
-    parallel: false      # Disable for debugging
-```
+For Rector, PHP CS Fixer and Fractor, reduce the scanned paths. See
+[Memory Calculation](../optimization.md#memory-calculation).
 
 ### Disk I/O Issues
 
 **Symptoms:**
 - Slow file scanning
-- High disk usage
 
 **Solutions:**
 ```yaml
 quality-tools:
   paths:
     exclude:
-      - "var/"
-      - "vendor/"
       - "node_modules/"
-      - ".git/"          # Add more exclusions
-      - "public/"
-
-  performance:
-    cache_enabled: true   # Enable caching to reduce I/O
+      - ".git/"          # Added to the default exclude paths
 ```
 
 ## Getting Help
@@ -649,8 +611,7 @@ find . -name "*.yaml" -o -name "*.yml" | head -20 > yaml-files.txt
 
 3. **Performance problems:**
    - Share system specifications (CPU, RAM)
-   - Share performance settings from config
-   - Describe project size (number of files)
+   - Share the "Aggregated Project Analysis" lines of the tool output
 
 ## Prevention Tips
 
@@ -705,5 +666,3 @@ find . -name "*.yaml" -o -name "*.yml" | head -20 > yaml-files.txt
 3. **Monitor for updates:**
    - Check for new configuration options in package updates
    - Review and update templates when needed
-
-This troubleshooting guide covers the most common issues you'll encounter with the YAML configuration system. Most problems stem from YAML syntax errors, environment variable issues, or configuration validation failures, all of which can be quickly diagnosed and fixed using the provided commands and solutions.

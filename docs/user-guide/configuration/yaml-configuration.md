@@ -1,16 +1,18 @@
 # YAML Configuration Guide
 
-This guide walks you through setting up and using the unified YAML configuration system for CPSIT Quality Tools.
+This guide walks you through setting up and using the YAML configuration file of CPSIT Quality Tools.
 
 ## Overview
 
-The unified YAML configuration system provides a single file to configure all quality analysis tools instead of managing separate configuration files for each tool. It offers:
+One YAML file configures the scan paths and the most important options of all quality tools, so that you do not need to maintain a separate configuration file for each tool. It offers:
 
-- **Centralized Configuration**: One file controls all tools
-- **Environment Support**: Use environment variables for flexible deployments
-- **Project Templates**: Quick setup with predefined configurations
-- **Schema Validation**: Automatic validation with helpful error messages
-- **Configuration Hierarchy**: Merge settings from multiple sources
+- **Central path configuration**: One list of scan and exclude paths for all tools
+- **Environment variables**: Placeholders such as `${PHPSTAN_LEVEL:-6}` for a selected set of variables
+- **Project templates**: `config:init` creates a starting file for common project types
+- **Schema validation**: Invalid keys and values are reported when the file is loaded
+- **Configuration hierarchy**: Settings from several files are merged
+
+The full list of keys, their types and defaults is in the [Configuration Reference](reference.md).
 
 ## Getting Started
 
@@ -32,19 +34,16 @@ vendor/bin/qt config:init --template=typo3-distribution
 vendor/bin/qt config:init --template=default
 ```
 
-This creates a `.quality-tools.yaml` file in your project root with sensible defaults.
+This creates a `.quality-tools.yaml` file in your project root.
 
 ### Step 2: Customize Your Configuration
 
 Edit the generated `.quality-tools.yaml` file to match your project needs:
 
 ```yaml
-# Basic project configuration
 quality-tools:
   project:
-    name: "my-awesome-project"
-    php_version: "8.3"
-    typo3_version: "13.4"
+    php_version: "8.3"                    # Target PHP version for Rector
 
   # Define which directories to analyze
   paths:
@@ -54,21 +53,17 @@ quality-tools:
       - "src/"                            # Custom source directory
       - "vendor/cpsit/*/Classes"          # Classes/ of vendor packages
     exclude:
-      - "var/"
-      - "vendor/"
       - "node_modules/"
       - "packages/legacy/*"               # Exclude legacy packages
 
   # Configure individual tools
   tools:
     rector:
-      enabled: true
       level: "typo3-13"
       # Optional: Use custom configuration file
       # config_file: "custom/rector.php"
 
     phpstan:
-      enabled: true
       level: 6
       memory_limit: "1G"
       # Optional: Use custom configuration file
@@ -76,23 +71,11 @@ quality-tools:
       paths:
         exclude:
           - "packages/experimental/*"     # Tool-specific exclusions
-
-    php-cs-fixer:
-      enabled: true
-      preset: "typo3"
-      # Optional: Use custom configuration file
-      # config_file: ".php-cs-fixer.custom.php"
-
-    typoscript-lint:
-      enabled: true
-      indentation: 2
-
-  # Control output behavior
-  output:
-    verbosity: "normal"
-    colors: true
-    progress: true
 ```
+
+A tool section must not be empty: `php-cs-fixer:` with nothing but comments below it is `null` in YAML and fails the validation. Leave such a section out.
+
+The schema accepts some more keys that currently have no effect on the tool runs: `project.name`, `project.typo3_version`, `tools.<tool>.enabled`, the `output` and `performance` sections, `tools.rector.dry_run`, `tools.php-cs-fixer.preset`, `tools.php-cs-fixer.cache` and the `indentation` options of Fractor and TypoScript Lint. See the [Configuration Reference](reference.md) for details.
 
 ### Step 3: Validate Your Configuration
 
@@ -102,11 +85,11 @@ Check that your configuration is valid:
 vendor/bin/qt config:validate
 ```
 
-If there are any issues, the command will show detailed error messages to help you fix them.
+The command validates the configuration against the schema, warns about deprecated path options and checks that the `config_file` entries exist. If there are any issues, it shows the error messages.
 
 ### Step 4: View Resolved Configuration
 
-See how your configuration is resolved after merging all sources:
+See the configuration after merging all sources:
 
 ```bash
 # View as YAML
@@ -115,7 +98,7 @@ vendor/bin/qt config:show
 # View as JSON
 vendor/bin/qt config:show --format=json
 
-# Show configuration sources (verbose)
+# Also list the configuration sources (verbose)
 vendor/bin/qt config:show -v
 ```
 
@@ -136,17 +119,20 @@ vendor/bin/qt fix:php-cs-fixer
 
 ## Configuration Hierarchy
 
-The configuration system merges settings from multiple sources in this order:
+All existing configuration files are read and merged, from lowest to highest priority:
 
 1. **Package Defaults** (built-in)
 2. **Global User Config** (`~/.quality-tools.yaml`)
-3. **Project Config** (`.quality-tools.yaml` in project root)
-4. **CLI Overrides** (command-line options)
+3. **Config Directory** (`config/quality-tools.yaml`, `config/.quality-tools.yaml`, `config/quality-tools.yml`)
+4. **Project Config** (`quality-tools.yaml`, `.quality-tools.yaml`, `quality-tools.yml` in the project root)
 
-Scan paths are an exception to merging with the package defaults: as soon as
-your configuration sets `paths.scan`, the default scan paths (`packages/`,
-`config/system/`) are no longer used. See
-[How Scan Paths Are Resolved](reference.md#how-scan-paths-are-resolved).
+Merge rules:
+
+- Scalar values (for example `tools.phpstan.level`) of a higher source override those of a lower source.
+- Lists (for example `paths.scan`, `paths.exclude`) from all files are combined, duplicates are removed. A project file therefore cannot remove a scan path that the global file adds.
+- `paths.scan` is the exception for the package defaults: as soon as any file sets `paths.scan`, the default scan paths (`packages/`, `config/system/`) are no longer used. See [How Scan Paths Are Resolved](reference.md#how-scan-paths-are-resolved).
+
+Command-line options of a tool command, such as `--config`, `--path` or `lint:phpstan --level`, take precedence over the YAML settings for that run. See also [Configuration Hierarchy](reference.md#configuration-hierarchy) in the reference.
 
 ### Example: Global User Configuration
 
@@ -154,36 +140,21 @@ Create `~/.quality-tools.yaml` to set defaults for all your projects:
 
 ```yaml
 quality-tools:
-  # Your personal preferences
-  output:
-    colors: true
-    verbosity: "verbose"
-
-  performance:
-    parallel: true
-    max_processes: 8
-
   tools:
     phpstan:
-      memory_limit: "2G"  # You have plenty of RAM
+      memory_limit: "2G"
 ```
 
 ### Example: Project-Specific Overrides
 
-Your project's `.quality-tools.yaml` can override global settings:
+Your project's `.quality-tools.yaml` overrides scalar values of the global file:
 
 ```yaml
 quality-tools:
-  project:
-    name: "legacy-project"
-
   tools:
     phpstan:
-      level: 4  # Lower level for legacy code
-      memory_limit: "512M"  # Override global setting
-
-    rector:
-      enabled: false  # Skip Rector for this project
+      level: 4                # Lower level for legacy code
+      memory_limit: "512M"    # Overrides the global setting
 ```
 
 ## Advanced Path Configuration
@@ -277,14 +248,13 @@ quality-tools:
           - "packages/experimental/*"   # Exclude unstable code from PHPStan
 ```
 
+A tool without a `paths` section uses the global scan paths.
+
 ### Real-World Examples
 
 #### Example 1: Monorepo with Multiple Packages
 ```yaml
 quality-tools:
-  project:
-    name: "enterprise-monorepo"
-
   paths:
     scan:
       - "apps/*/src"                    # Multiple apps
@@ -301,9 +271,6 @@ quality-tools:
 #### Example 2: Legacy Project Migration
 ```yaml
 quality-tools:
-  project:
-    name: "legacy-migration"
-
   paths:
     scan:
       - "legacy/"                       # Legacy code to modernize
@@ -323,92 +290,65 @@ quality-tools:
 
 The options `paths.additional`, `paths.exclude_patterns`, `paths.tool_overrides` and `tools.<tool>.paths.additional` have never had an effect. They are deprecated and will be removed in 15.0. Use `paths.scan`, `paths.exclude` and `tools.<tool>.paths` instead. See [Deprecated Options](reference.md#deprecated-options).
 
-### Performance Optimization
+### Path Resolution
 
-The path scanning system includes several optimizations:
-
-- **Caching**: Resolved paths are cached to avoid repeated filesystem operations
-- **Lazy Evaluation**: Paths are only resolved when needed
-- **Smart Deduplication**: Duplicate paths are automatically removed
-- **Existence Checking**: Non-existent paths are filtered out automatically
+The path scanner caches resolved paths, removes duplicate paths and drops entries that do not exist.
 
 ### Path Resolution Debugging
 
-Use the configuration debugging tools to understand path resolution:
-
 ```bash
-# Show resolved paths for all tools
+# Show the merged configuration, including the configured scan entries
 vendor/bin/qt config:show -v
 
-# Debug path resolution for specific tools (details shown by default)
+# The tool commands list the resolved paths before they run
 vendor/bin/qt lint:rector
-
-# Validate path configuration
-vendor/bin/qt config:validate
 ```
 
 ### Best Practices
 
 1. **Start Simple**: Begin with basic paths and add complexity as needed
 2. **Use Glob Patterns**: Prefer patterns such as `packages/*/Classes` over long lists of explicit paths
-3. **Exclude Unnecessary Code**: Use exclusions to improve performance
-4. **Tool-Specific Optimization**: Configure tools individually for their specific needs
-5. **Test Path Resolution**: Use debug commands to verify path resolution
-6. **Monitor Performance**: Watch for impact on scan times with large path sets
+3. **Exclude Unnecessary Code**: Use exclusions to reduce the amount of analysed code
+4. **Tool-Specific Paths**: Configure paths per tool where the tools need different input
+5. **Check Path Resolution**: Compare the paths listed by the tool commands with your expectations
 
 ## Working with Environment Variables
 
-Use environment variables to make your configuration flexible across different environments.
-
-### Basic Environment Variable Usage
+Placeholders for environment variables make a configuration usable in different environments. Only the variables listed in [Allowed Variables](environment-variables.md#allowed-variables) are read. Leave placeholders for numbers unquoted, so that YAML reads them as numbers:
 
 ```yaml
 quality-tools:
   project:
-    name: "${PROJECT_NAME:-my-project}"
     php_version: "${PHP_VERSION:-8.3}"
 
   tools:
     phpstan:
-      level: "${PHPSTAN_LEVEL:-6}"
+      level: ${PHPSTAN_LEVEL:-6}
       memory_limit: "${PHPSTAN_MEMORY:-1G}"
 ```
 
-### Environment-Specific Configuration
-
-#### Development Environment
 ```bash
-export PROJECT_NAME="my-project-dev"
+# Development
 export PHPSTAN_LEVEL="5"
 export PHPSTAN_MEMORY="512M"
-```
 
-#### CI/CD Environment
-```bash
-export PROJECT_NAME="my-project-ci"
+# CI
 export PHPSTAN_LEVEL="8"
 export PHPSTAN_MEMORY="2G"
 ```
 
-#### Production Analysis
-```bash
-export PROJECT_NAME="my-project-prod"
-export PHPSTAN_LEVEL="6"
-export PHPSTAN_MEMORY="4G"
-```
+See the [Environment Variables Guide](environment-variables.md) for the exact rules.
 
 ## Common Configuration Patterns
 
 ### Pattern 1: Extension Development
 
-Perfect for TYPO3 extension development:
+Configuration for TYPO3 extension development:
 
 ```yaml
 quality-tools:
   project:
-    name: "my-extension"
     php_version: "8.3"
-    typo3_version: "13.4"
 
   paths:
     scan:
@@ -416,32 +356,19 @@ quality-tools:
       - "Configuration/"
       - "Tests/"
     exclude:
-      - "vendor/"
       - ".build/"
       - "Documentation/"
 
   tools:
     rector:
-      enabled: true
       level: "typo3-13"
 
     phpstan:
-      enabled: true
       level: 8  # Strict analysis for extensions
       memory_limit: "512M"
-
-    php-cs-fixer:
-      enabled: true
-      preset: "typo3"
-
-    typoscript-lint:
-      enabled: true
-      indentation: 2
-
-  # Single-threaded for smaller extensions
-  performance:
-    parallel: false
 ```
+
+`Tests/` is in the default exclude paths. It is analysed here anyway, because a scan path is not removed by an exclude entry that contains it.
 
 ### Pattern 2: Site Package Development
 
@@ -450,40 +377,23 @@ Configuration for TYPO3 site packages:
 ```yaml
 quality-tools:
   project:
-    name: "client-site-package"
     php_version: "8.3"
-    typo3_version: "13.4"
 
   paths:
     scan:
       - "packages/"
       - "config/"
-    exclude:
-      - "var/"
-      - "vendor/"
-      - "public/"
 
   tools:
     rector:
-      enabled: true
       level: "typo3-13"
 
     fractor:
-      enabled: true
-      indentation: 2
+      level: "typo3-13"
 
     phpstan:
-      enabled: true
       level: 6
       memory_limit: "1G"
-
-    typoscript-lint:
-      enabled: true
-      indentation: 2
-
-  performance:
-    parallel: true
-    max_processes: 4
 ```
 
 ### Pattern 3: Large Distribution
@@ -493,9 +403,7 @@ Configuration for large TYPO3 distributions:
 ```yaml
 quality-tools:
   project:
-    name: "enterprise-distribution"
     php_version: "8.3"
-    typo3_version: "13.4"
 
   paths:
     scan:
@@ -503,109 +411,29 @@ quality-tools:
       - "config/system/"
       - "config/sites/"
     exclude:
-      - "var/"
-      - "vendor/"
-      - "public/"
       - "node_modules/"
       - ".build/"
 
   tools:
     rector:
-      enabled: true
       level: "typo3-13"
 
     phpstan:
-      enabled: true
       level: 5  # Moderate level for large codebase
       memory_limit: "2G"  # More memory for large projects
-
-    php-cs-fixer:
-      enabled: true
-      preset: "typo3"
-      cache: true
-
-  performance:
-    parallel: true
-    max_processes: 8  # More processes for large projects
-    cache_enabled: true
 ```
 
 ### Pattern 4: CI/CD Configuration
 
-Optimized for continuous integration:
-
-```yaml
-quality-tools:
-  project:
-    name: "${CI_PROJECT_NAME:-ci-project}"
-
-  tools:
-    rector:
-      enabled: true
-      dry_run: true  # Always dry-run in CI
-
-    phpstan:
-      enabled: true
-      level: "${PHPSTAN_LEVEL:-8}"
-      memory_limit: "${CI_MEMORY_LIMIT:-2G}"
-
-  output:
-    colors: false  # No colors in CI logs
-    progress: false  # No progress bars in CI
-    verbosity: "normal"
-
-  performance:
-    parallel: true
-    max_processes: "${CI_PROCESSORS:-4}"
-    cache_enabled: false  # Fresh analysis each time
-```
-
-## Advanced Features
-
-### Disabling Tools Conditionally
-
-```yaml
-quality-tools:
-  tools:
-    rector:
-      enabled: "${ENABLE_RECTOR:-true}"
-
-    phpstan:
-      enabled: "${ENABLE_PHPSTAN:-true}"
-      level: "${PHPSTAN_LEVEL:-6}"
-```
-
-### Tool-Specific Path Overrides
-
-```yaml
-quality-tools:
-  paths:
-    scan:
-      - "packages/"
-
-  tools:
-    phpstan:
-      paths:
-        scan:
-          - "packages/"
-          - "Tests/"
-
-    typoscript-lint:
-      # Uses global scan paths
-```
-
-### Memory Optimization
-
 ```yaml
 quality-tools:
   tools:
     phpstan:
-      memory_limit: "${PHPSTAN_MEMORY:-1G}"
-
-  performance:
-    parallel: "${ENABLE_PARALLEL:-true}"
-    max_processes: "${MAX_PROCESSES:-4}"
+      level: ${PHPSTAN_LEVEL:-8}
+      memory_limit: "${PHPSTAN_MEMORY:-2G}"
 ```
+
+Use the `lint:` commands in CI; they do not change files.
 
 ## Troubleshooting
 
@@ -625,39 +453,25 @@ quality-tools:
    # Check validation
    vendor/bin/qt config:validate
 
-   # Show resolved config
+   # Show merged config and its sources
    vendor/bin/qt config:show -v
    ```
 
 3. **Environment variables not working**
    ```bash
-   # Check environment variables
-   echo $PROJECT_NAME
+   # Check that the variable is exported
+   echo $PHPSTAN_LEVEL
 
-   # Test variable substitution
-   vendor/bin/qt config:show | grep -A5 "project:"
+   # Check the substituted value
+   vendor/bin/qt config:show | grep -A5 "phpstan:"
    ```
-
-### Debugging Configuration
-
-Use these commands to debug configuration issues:
-
-```bash
-# Show all configuration sources
-vendor/bin/qt config:show -v
-
-# Validate configuration
-vendor/bin/qt config:validate
-
-# Show configuration in JSON format
-vendor/bin/qt config:show --format=json
-```
+   Check also that the variable is in the list of [Allowed Variables](environment-variables.md#allowed-variables).
 
 ### Getting Help
 
 - Check the [Configuration Reference](reference.md) for all available options
 - See the [Migration Guide](migration.md) for converting existing configurations
-- Review [Environment Variables](environment-variables.md) for advanced variable usage
+- Review [Environment Variables](environment-variables.md) for the placeholder rules
 
 ## Next Steps
 
