@@ -16,6 +16,11 @@ use Cpsit\QualityTools\Tool\ToolName;
 
 final readonly class ComposerNormalizeRunner implements ToolRunnerInterface
 {
+    private const string COMPOSER_JSON = 'composer.json';
+
+    /** Directories that never contain project-owned composer.json files */
+    private const array SKIPPED_DIRECTORIES = ['vendor', 'node_modules'];
+
     public function __construct(
         private ProcessExecutor $processExecutor,
         private ProjectEnvironment $projectEnv,
@@ -54,13 +59,7 @@ final readonly class ComposerNormalizeRunner implements ToolRunnerInterface
         /** @var list<Message> $messages */
         $messages = [];
 
-        foreach ($targetPaths as $targetPath) {
-            $composerJsonPath = $targetPath . '/composer.json';
-
-            if (!file_exists($composerJsonPath)) {
-                continue;
-            }
-
+        foreach ($this->findComposerJsonFiles($request, $projectRoot, $targetPaths) as $composerJsonPath) {
             ++$foundFiles;
 
             $command = [$composerExecutable, 'normalize'];
@@ -105,9 +104,75 @@ final readonly class ComposerNormalizeRunner implements ToolRunnerInterface
         }
 
         $configuration = $this->configLoader->load($projectRoot);
-        $paths = $configuration->getResolvedPathsForTool(ToolName::ComposerNormalize->value);
 
-        return $paths !== [] ? $paths : [$projectRoot];
+        return $configuration->getResolvedPathsForTool(ToolName::ComposerNormalize->value);
+    }
+
+    /**
+     * Collect the composer.json files to check.
+     *
+     * Every composer.json below the search paths is found recursively. Without
+     * --path and without tool-specific paths, the project's own composer.json is
+     * checked as well, since the default scan paths do not contain it.
+     *
+     * @param list<string> $searchPaths
+     *
+     * @return list<string>
+     */
+    private function findComposerJsonFiles(ToolRunRequest $request, string $projectRoot, array $searchPaths): array
+    {
+        $files = [];
+
+        if ($request->pathOverride === null
+            && $this->configLoader->load($projectRoot)->getToolPaths(ToolName::ComposerNormalize->value) === []
+            && is_file($projectRoot . '/' . self::COMPOSER_JSON)
+        ) {
+            $files[] = $projectRoot . '/' . self::COMPOSER_JSON;
+        }
+
+        foreach ($searchPaths as $searchPath) {
+            array_push($files, ...$this->findBelow($searchPath));
+        }
+
+        $unique = [];
+        foreach ($files as $file) {
+            $unique[realpath($file) ?: $file] ??= $file;
+        }
+
+        return array_values($unique);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function findBelow(string $path): array
+    {
+        if (is_file($path)) {
+            return basename($path) === self::COMPOSER_JSON ? [$path] : [];
+        }
+
+        if (!is_dir($path)) {
+            return [];
+        }
+
+        $directories = new \RecursiveCallbackFilterIterator(
+            new \RecursiveDirectoryIterator($path, \FilesystemIterator::SKIP_DOTS),
+            static fn (\SplFileInfo $entry): bool => !$entry->isDir()
+                || (!str_starts_with($entry->getFilename(), '.')
+                    && !\in_array($entry->getFilename(), self::SKIPPED_DIRECTORIES, true)),
+        );
+
+        $files = [];
+        /** @var \SplFileInfo $entry */
+        foreach (new \RecursiveIteratorIterator($directories) as $entry) {
+            if ($entry->getFilename() === self::COMPOSER_JSON) {
+                $files[] = $entry->getPathname();
+            }
+        }
+
+        sort($files);
+
+        return $files;
     }
 
     /**

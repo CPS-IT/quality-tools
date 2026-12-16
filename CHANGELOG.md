@@ -23,6 +23,10 @@ See [ADR-0006](docs/architecture/0006-typo3-aligned-trunk-based-versioning.md) f
 - The default `config/phpstan.neon` no longer uses paths relative to the vendor directory, which only resolved when vendor was two levels below the project root; the paths are now relative to the directory qt is run from (GL#50)
 - With several scan paths, `lint:phpstan` now replaces the paths of the base config instead of adding them, and a relative `--config` path is included by its absolute path (GL#50)
 - `paths.scan` in `.quality-tools.yaml` now replaces the default scan paths (`packages/`, `config/system/`) instead of being added to them, so a project can narrow the scan scope (GL#45)
+- `lint:composer` and `fix:composer` now check the project root `composer.json` and every `composer.json` found recursively below the scan paths (skipping `vendor`, `node_modules` and hidden directories); before, only a `composer.json` directly inside each scan path was checked, so the default paths found no file and the command failed (GL#49)
+
+### Added
+- Schema entry `tools.composer-normalize` (`enabled`, `paths`); `paths.scan` there replaces the directories searched for `composer.json` files (GL#49)
 
 ## [14.0.1] - 2026-12-07
 
