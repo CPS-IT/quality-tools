@@ -115,8 +115,8 @@ quality-tools:
     composer-normalize:
       enabled: boolean              # Enable/disable Composer Normalize
       paths:                        # Tool-specific path overrides
-        scan:                       # Directories containing a composer.json
-          - string                  # Path patterns specific to this tool
+        scan:                       # Directories searched for composer.json files
+          - string                  # Replaces the global scan paths for this tool
 
   # Output Configuration
   output:
@@ -465,10 +465,18 @@ quality-tools:
 | `enabled` | boolean | true    | Enable/disable Composer Normalize     |
 | `paths`   | object  | {}      | Tool-specific path overrides          |
 
-Without tool-specific paths, `lint:composer` and `fix:composer` check the
-`composer.json` in the project root and a `composer.json` directly inside each
-global scan path. With tool-specific paths, only the `composer.json` files in
-those directories are checked; include `./` to keep the project root.
+`lint:composer` and `fix:composer` check these files:
+
+- Without tool-specific paths: the `composer.json` in the project root, and
+  every `composer.json` found recursively below the global scan paths. With the
+  default scan paths this is the root file plus each package below `packages/`.
+- With `tools.composer-normalize.paths.scan`: every `composer.json` found
+  recursively below the listed directories. The project root is not added; list
+  `./` to include it (this then also searches the whole project).
+- With `--path`: every `composer.json` found recursively below that path.
+
+Directories named `vendor` or `node_modules` and hidden directories are not
+searched. Each file is checked once, even if several paths contain it.
 
 **Example:**
 ```yaml
@@ -477,8 +485,7 @@ quality-tools:
     composer-normalize:
       paths:
         scan:
-          - "./"                              # Project root composer.json
-          - "packages/*"                      # composer.json of each package
+          - "packages/"                       # Only the package composer.json files
 ```
 
 ### Output Section
