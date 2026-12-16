@@ -190,6 +190,71 @@ final class PhpStanRunnerTest extends TestCase
     }
 
     #[Test]
+    public function runTemporaryConfigReplacesPathsOfBaseConfig(): void
+    {
+        $this->configuration->method('getResolvedPathsForTool')
+            ->with('phpstan')
+            ->willReturn(['/project/packages/a', '/project/packages/b']);
+
+        $capturedContent = null;
+        $executor = new ProcessExecutor(function (array $command) use (&$capturedContent): Process {
+            foreach ($command as $arg) {
+                if (str_starts_with($arg, '--configuration=')) {
+                    $capturedContent = file_get_contents(substr($arg, \strlen('--configuration=')));
+                }
+            }
+
+            return $this->createMockProcess(0);
+        });
+
+        $runner = new PhpStanRunner($executor, $this->projectEnv, $this->configLoader);
+        $runner->run(new ToolRunRequest('phpstan', dryRun: false), new BufferingOutputCollector());
+
+        self::assertIsString($capturedContent);
+        // "paths!" replaces the paths of the included base config instead of merging with them
+        self::assertStringContainsString("    paths!:\n        - /project/packages/a\n        - /project/packages/b\n", $capturedContent);
+    }
+
+    #[Test]
+    public function runTemporaryConfigIncludesRelativeConfigOverrideByAbsolutePath(): void
+    {
+        $this->configuration->method('getResolvedPathsForTool')
+            ->with('phpstan')
+            ->willReturn(['/project/packages/a', '/project/packages/b']);
+
+        $capturedContent = null;
+        $executor = new ProcessExecutor(function (array $command) use (&$capturedContent): Process {
+            foreach ($command as $arg) {
+                if (str_starts_with($arg, '--configuration=')) {
+                    $capturedContent = file_get_contents(substr($arg, \strlen('--configuration=')));
+                }
+            }
+
+            return $this->createMockProcess(0);
+        });
+
+        $runner = new PhpStanRunner($executor, $this->projectEnv, $this->configLoader);
+        $request = new ToolRunRequest('phpstan', dryRun: false, configOverride: 'build/phpstan.neon');
+        $runner->run($request, new BufferingOutputCollector());
+
+        self::assertIsString($capturedContent);
+        self::assertStringContainsString(
+            "includes:\n    - " . $this->packageRoot . "/build/phpstan.neon\n",
+            $capturedContent,
+        );
+    }
+
+    #[Test]
+    public function defaultConfigPathsDoNotDependOnVendorDirectoryLocation(): void
+    {
+        $content = (string) file_get_contents($this->packageRoot . '/config/phpstan.neon');
+
+        self::assertStringNotContainsString('../', $content);
+        self::assertStringContainsString('%currentWorkingDirectory%/packages', $content);
+        self::assertStringContainsString('%currentWorkingDirectory%/config/system', $content);
+    }
+
+    #[Test]
     public function runCleansUpTemporaryConfig(): void
     {
         $this->configuration->method('getResolvedPathsForTool')
