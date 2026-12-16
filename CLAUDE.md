@@ -5,10 +5,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Project Information
 - TYPO3 quality tools package for code analysis and refactoring
 - Composer package: `cpsit/quality-tools`
-- Targets PHP 8.3+ and TYPO3 v13.4
+- Targets PHP 8.3+ and TYPO3 v14 by default; TYPO3 v13 via `tools.rector.level` / `tools.fractor.level` (`typo3-13`)
 - Collection of preconfigured quality assurance tools for TYPO3 projects
-- **Complete CLI interface implemented** - Use `vendor/bin/qt` commands as shortcuts
-- **Status: Completed MVP** – All 10 tool commands implemented and tested (96.91% coverage)
+- **CLI interface** - Use `vendor/bin/qt` commands as shortcuts
+- **Status: Completed MVP** - 10 tool commands (6 lint, 4 fix) plus `config:init`, `config:show`, `config:validate`
 
 ## Architecture
 This package provides standardized configurations for:
@@ -17,14 +17,14 @@ This package provides standardized configurations for:
 - **PHPStan**: Static analysis at level 6 for PHP code quality
 - **PHP CS Fixer**: Code style fixing based on TYPO3 coding standards
 - **TypoScript Lint**: Linting for TYPO3 TypoScript files
-- **EditorConfig CLI**: EditorConfig validation
-- **Codeception**: Testing framework integration
 - **Composer Normalize**: Composer.json normalization
+
+EditorConfig CLI (`armin/editorconfig-cli`) is installed as a dependency, but qt has no command or shipped configuration for it.
 
 ## Configuration Files
 All tools are preconfigured in the `config/` directory:
-- `rector.php` - TYPO3 Rector configuration targeting PHP 8.3 and TYPO3 13
-- `fractor.php` - TYPO3 Fractor configuration for TypoScript modernization
+- `rector.php` - alias for `rector-typo3-14.php` (TYPO3 14); `rector-typo3-13.php` targets TYPO3 13. `tools.rector.level` selects the file. The PHP version comes from `project.php_version` (default 8.3)
+- `fractor.php` - alias for `fractor-typo3-14.php` (TYPO3 14); `fractor-typo3-13.php` targets TYPO3 13. `tools.fractor.level` selects the file
 - `phpstan.neon` - PHPStan configuration at level 6
 - `php-cs-fixer.php` - TYPO3 coding standards configuration
 - `typoscript-lint.yml` - TypoScript linting rules with 2-space indentation
@@ -48,7 +48,9 @@ vendor/bin/qt fix:php-cs-fixer     # Apply PHP CS Fixer fixes
 vendor/bin/qt fix:fractor          # Apply Fractor fixes
 vendor/bin/qt fix:composer         # Normalize composer.json
 
-# All commands support --help, --config, --path, and --verbose options
+# All lint/fix commands support --help, --path and --verbose;
+# all except lint:composer and fix:composer also support --config.
+# lint:phpstan additionally has --level and --memory-limit.
 vendor/bin/qt lint:phpstan --help
 ```
 
@@ -100,16 +102,17 @@ app/vendor/bin/php-cs-fixer fix --config=app/vendor/cpsit/quality-tools/config/p
 vendor/bin/typoscript-lint -c vendor/cpsit/quality-tools/config/typoscript-lint.yml
 
 # Custom path
-vendor/bin/typoscript-lint -c vendor/cpsit/quality-tools/config/typoscript-lint.yml --path ./path/to/extension/Configuration/TypoScript/
+vendor/bin/typoscript-lint -c vendor/cpsit/quality-tools/config/typoscript-lint.yml ./path/to/extension/Configuration/TypoScript/
 ```
 
 ## Path Configuration
 
 ### Standard Path Detection
-The configurations automatically detect the TYPO3 project root and scan:
+qt uses the nearest directory with a `composer.json` as project root (see `docs/user-guide/project-detection.md`) and by default scans, for all tools:
 - `config/system/` - System configuration files
 - `packages/` - Custom packages and extensions
-- `config/sites/` - Site configuration (Fractor only)
+
+`config/sites/` is scanned only when Fractor is run directly with the shipped `config/fractor.php`. With qt, add it to `tools.fractor.paths.scan`.
 
 ### Path Configuration
 `paths.scan` replaces the default scan paths (`packages/`, `config/system/`). Entries are relative to the project root:
@@ -152,7 +155,7 @@ The options `paths.additional`, `paths.exclude_patterns`, `paths.tool_overrides`
 
 ## Quality Standards
 - PHP version: 8.3+ (configured in Rector)
-- TYPO3 version: 13.4.x (configured in Rector ExtEmConf)
+- TYPO3 version: 14.x by default, 13.4.x with level `typo3-13` (configured in Rector ExtEmConf)
 - PHPStan level: 6 (strict analysis)
 - Indentation: 2 spaces for TypoScript, follows TYPO3 standards for PHP
 - maintain the highest possible code quality, all linting commands must succeed before committing
