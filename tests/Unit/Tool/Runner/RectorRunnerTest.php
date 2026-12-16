@@ -6,6 +6,7 @@ namespace Cpsit\QualityTools\Tests\Unit\Tool\Runner;
 
 use Cpsit\QualityTools\Configuration\ConfigurationInterface;
 use Cpsit\QualityTools\Configuration\ConfigurationLoaderInterface;
+use Cpsit\QualityTools\Exception\ConfigurationException;
 use Cpsit\QualityTools\Messaging\BufferingOutputCollector;
 use Cpsit\QualityTools\Service\MemoryOptimizer;
 use Cpsit\QualityTools\Service\ProcessExecutor;
@@ -230,6 +231,34 @@ final class RectorRunnerTest extends TestCase
     }
 
     #[Test]
+    public function runStopsWithoutCallingRectorWhenConfiguredScanPathsDoNotExist(): void
+    {
+        $capturedCommand = null;
+        $runner = $this->createRunnerWithScanPaths(['missing/'], $capturedCommand);
+
+        try {
+            $runner->run(new ToolRunRequest('rector', dryRun: true), new BufferingOutputCollector());
+            self::fail('Expected a ConfigurationException');
+        } catch (ConfigurationException $exception) {
+            self::assertStringContainsString('"missing/"', $exception->getMessage());
+        }
+
+        self::assertNull($capturedCommand);
+    }
+
+    #[Test]
+    public function runFallsBackToProjectRootWhenDefaultScanPathsDoNotExist(): void
+    {
+        $capturedCommand = null;
+        $runner = $this->createRunnerWithScanPaths(ConfigurationInterface::DEFAULT_SCAN_PATHS, $capturedCommand);
+
+        $runner->run(new ToolRunRequest('rector', dryRun: true), new BufferingOutputCollector());
+
+        self::assertIsArray($capturedCommand);
+        self::assertContains($this->projectEnv->getProjectRoot(), $capturedCommand);
+    }
+
+    #[Test]
     public function runReturnsExitCode(): void
     {
         $runner = $this->createRunnerWithExitCode(42);
@@ -284,6 +313,24 @@ final class RectorRunnerTest extends TestCase
         $executor = $this->createCapturingExecutor($capturedCommand);
 
         return new RectorRunner($executor, $this->projectEnv, $configLoader);
+    }
+
+    /**
+     * @param list<string>      $scanPaths
+     * @param list<string>|null $capturedCommand
+     */
+    private function createRunnerWithScanPaths(array $scanPaths, ?array &$capturedCommand): RectorRunner
+    {
+        $configuration = $this->createMock(ConfigurationInterface::class);
+        $configuration->method('getToolConfig')->willReturn([]);
+        $configuration->method('getResolvedPathsForTool')->willReturn([]);
+        $configuration->method('getToolPaths')->willReturn([]);
+        $configuration->method('getScanPaths')->willReturn($scanPaths);
+
+        $configLoader = $this->createMock(ConfigurationLoaderInterface::class);
+        $configLoader->method('load')->willReturn($configuration);
+
+        return new RectorRunner($this->createCapturingExecutor($capturedCommand), $this->projectEnv, $configLoader);
     }
 
     private function createRunnerWithExitCode(int $exitCode): RectorRunner

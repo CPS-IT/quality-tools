@@ -147,8 +147,7 @@ final readonly class RectorRunner implements ToolRunnerInterface
             return [$request->pathOverride];
         }
 
-        $paths = $this->configLoader->load($projectRoot)
-            ->getResolvedPathsForTool(ToolName::Rector->value);
+        $paths = ScanPathGuard::resolvePaths($this->configLoader->load($projectRoot), ToolName::Rector->value);
 
         return $paths !== [] ? $paths : [$projectRoot];
     }

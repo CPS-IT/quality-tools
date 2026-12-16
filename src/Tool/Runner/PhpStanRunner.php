@@ -138,7 +138,7 @@ final readonly class PhpStanRunner implements ToolRunnerInterface
             return [$request->pathOverride];
         }
 
-        return $this->configLoader->load($projectRoot)->getResolvedPathsForTool(ToolName::PhpStan->value);
+        return ScanPathGuard::resolvePaths($this->configLoader->load($projectRoot), ToolName::PhpStan->value);
     }
 
     /**

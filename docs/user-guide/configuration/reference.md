@@ -185,6 +185,13 @@ The `paths` section defines which directories to scan and exclude during analysi
   warning naming the pattern, for example
   `Warning: Scan path pattern "src/*/" matches no file or directory and is ignored.`
   A directory entry that does not exist is skipped without a warning.
+- If none of your configured scan paths exists, the command stops with an error
+  that lists them, and the tool is not run. This applies to
+  `tools.<tool>.paths.scan` and to a `paths.scan` that differs from the
+  defaults. If you rely on the defaults and neither `packages/` nor
+  `config/system/` exists, the tools fall back to their own default (the
+  project root for Rector, PHP CS Fixer and Fractor, the paths of the neon
+  configuration for PHPStan).
 - Glob patterns are expanded with PHP `glob()`. `**` is not recursive: it
   matches like a single `*`, so `src/**/*.php` matches only PHP files exactly
   one directory below `src/`. To scan a directory recursively, use the
