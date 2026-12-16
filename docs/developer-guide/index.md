@@ -25,7 +25,6 @@ src/
 │   ├── ConfigurationInterface.php    # Configuration interface
 │   ├── ConfigurationLoader.php       # Unified configuration loader
 │   ├── ConfigurationLoaderInterface.php # Loader interface
-│   ├── ConfigurationBuilder.php      # Tool-specific config builder
 │   ├── ConfigurationDiscovery.php    # Multi-location config discovery
 │   ├── ConfigurationHierarchy.php    # Precedence rules
 │   ├── ConfigurationMerger.php       # Multi-source merging

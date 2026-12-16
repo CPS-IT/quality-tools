@@ -38,6 +38,9 @@ See [ADR-0006](docs/architecture/0006-typo3-aligned-trunk-based-versioning.md) f
 ### Deprecated
 - `paths.additional`, `paths.exclude_patterns`, `paths.tool_overrides` and `tools.<tool>.paths.additional` never had an effect. They are still accepted by the schema, but qt now prints a warning naming the option to use instead (`paths.scan`, `paths.exclude`, `tools.<tool>.paths`, `tools.<tool>.paths.scan`); they will be removed in 15.0 (GL#51, GL#58)
 
+### Removed
+- Unused class `Cpsit\QualityTools\Configuration\ConfigurationBuilder`. No command or runner used it; it generated Rector and Fractor configurations with TYPO3 13 rule sets and the PHP constraint `8.2.0-8.3.99` hardcoded. Use `Configuration::getResolvedPathsForTool()` and `Configuration::getToolConfig()` instead (GL#54)
+
 ## [14.0.1] - 2026-12-07
 
 ### Removed
