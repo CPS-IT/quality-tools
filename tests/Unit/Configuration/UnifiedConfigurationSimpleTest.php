@@ -204,6 +204,7 @@ final class UnifiedConfigurationSimpleTest extends TestCase
                 'inputConfig' => [],
                 'expectedConfig' => [
                     'enabled' => true,
+                    'level' => 'typo3-14',
                     'indentation' => 2,
                 ],
                 'expectedEnabled' => true,
@@ -214,6 +215,7 @@ final class UnifiedConfigurationSimpleTest extends TestCase
                 'inputConfig' => ['enabled' => false, 'indentation' => 4],
                 'expectedConfig' => [
                     'enabled' => false,
+                    'level' => 'typo3-14',
                     'indentation' => 4,
                 ],
                 'expectedEnabled' => false,

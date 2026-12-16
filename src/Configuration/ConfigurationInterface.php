@@ -32,6 +32,8 @@ interface ConfigurationInterface
     public const string DEFAULT_RECTOR_LEVEL = 'typo3-14';
     public const array ALLOWED_RECTOR_LEVELS = ['typo3-11', 'typo3-12', 'typo3-13', 'typo3-14'];
     public const int DEFAULT_FRACTOR_INDENTATION = 2;
+    public const string DEFAULT_FRACTOR_LEVEL = 'typo3-14';
+    public const array ALLOWED_FRACTOR_LEVELS = ['typo3-13', 'typo3-14'];
     public const int DEFAULT_PHPSTAN_LEVEL = 6;
     public const string DEFAULT_PHPSTAN_MEMORY_LIMIT = '1G';
     public const string DEFAULT_PHP_CS_FIXER_PRESET = 'typo3';
@@ -65,6 +67,7 @@ interface ConfigurationInterface
                 ],
                 'fractor' => [
                     'enabled' => true,
+                    'level' => self::DEFAULT_FRACTOR_LEVEL,
                     'indentation' => self::DEFAULT_FRACTOR_INDENTATION,
                 ],
                 'phpstan' => [

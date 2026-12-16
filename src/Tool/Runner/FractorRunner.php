@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cpsit\QualityTools\Tool\Runner;
 
+use Cpsit\QualityTools\Configuration\ConfigurationInterface;
 use Cpsit\QualityTools\Configuration\ConfigurationLoaderInterface;
 use Cpsit\QualityTools\Messaging\OutputCollectorInterface;
 use Cpsit\QualityTools\Service\MemoryOptimizer;
@@ -128,7 +129,20 @@ final readonly class FractorRunner implements ToolRunnerInterface
             return $discovered;
         }
 
-        return $this->projectEnv->getPackageConfigDir() . '/' . self::DEFAULT_CONFIG_FILE;
+        $fractorConfig = $this->configLoader->load($projectRoot)->getToolConfig(ToolName::Fractor->value);
+        $level = $fractorConfig['level'] ?? ConfigurationInterface::DEFAULT_FRACTOR_LEVEL;
+        if (!\in_array($level, ConfigurationInterface::ALLOWED_FRACTOR_LEVELS, true)) {
+            $level = ConfigurationInterface::DEFAULT_FRACTOR_LEVEL;
+        }
+
+        $packageConfigDir = $this->projectEnv->getPackageConfigDir();
+        $versionedConfig = $packageConfigDir . '/fractor-' . $level . '.php';
+
+        if (file_exists($versionedConfig)) {
+            return $versionedConfig;
+        }
+
+        return $packageConfigDir . '/' . self::DEFAULT_CONFIG_FILE;
     }
 
     /**
