@@ -106,7 +106,7 @@ final readonly class ComposerNormalizeRunner implements ToolRunnerInterface
 
         $configuration = $this->configLoader->load($projectRoot);
 
-        return $configuration->getResolvedPathsForTool(ToolName::ComposerNormalize->value);
+        return ScanPathGuard::resolvePaths($configuration, ToolName::ComposerNormalize->value);
     }
 
     /**

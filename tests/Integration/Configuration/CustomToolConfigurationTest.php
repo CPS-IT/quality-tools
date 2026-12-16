@@ -215,6 +215,10 @@ final class CustomToolConfigurationTest extends TestCase
         $fixturePath = __DIR__ . '/../../Fixtures/configFileReplacement/' . $fixtureDirectory;
         $this->copyFixtureToTempDir($fixturePath);
 
+        // The fixtures configure paths.scan; at least one entry has to exist,
+        // otherwise the run stops before the tool is called
+        mkdir($this->tempDir . '/packages', 0o777, true);
+
         // Create vendor structure so commands can run
         $vendorDir = TestHelper::createVendorStructure($this->tempDir, false, true);
 

@@ -140,7 +140,7 @@ final readonly class PhpCsFixerRunner implements ToolRunnerInterface
         }
 
         $configuration = $this->configLoader->load($projectRoot);
-        $paths = $configuration->getResolvedPathsForTool(ToolName::PhpCsFixer->value);
+        $paths = ScanPathGuard::resolvePaths($configuration, ToolName::PhpCsFixer->value);
 
         return $paths !== [] ? $paths : [$projectRoot];
     }

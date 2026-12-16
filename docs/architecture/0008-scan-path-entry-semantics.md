@@ -19,8 +19,12 @@ glob entry that matches nothing was dropped without any notice, so the
 problem was hard to see.
 
 Open questions were how the two entry forms relate to each other, whether the
-default scan paths should become glob patterns, and what a user sees when a
-glob entry matches nothing. The maintainer decided the first two in GL#52.
+default scan paths should become glob patterns, what a user sees when a glob
+entry matches nothing, and what happens when no entry resolves at all. Before
+this decision, Rector, PHP CS Fixer and Fractor then fell back to the project
+root, PHPStan to the paths of its neon configuration, and Composer Normalize
+reported that no `composer.json` was found. The maintainer decided these
+questions in GL#52.
 
 ## Decision
 
@@ -34,6 +38,12 @@ glob entry matches nothing. The maintainer decided the first two in GL#52.
 - A glob entry that matches nothing is dropped, and every tool command prints a
   warning that names the pattern before the tool runs. A missing directory
   entry is still dropped without a warning.
+- If none of the scan paths configured by the user resolves to an existing path,
+  the command stops with a configuration error naming the entries, before the
+  tool is called. "Configured by the user" means `tools.<tool>.paths.scan`, or
+  a `paths.scan` that differs from the defaults. If only the default scan paths
+  are in effect and none exists, the previous behaviour is kept, so a project
+  without `packages/` still works without configuration.
 - `**` is not given a special meaning. PHP `glob()` treats it like `*`; this is
   documented, and recursive support is left to the documentation check (GL#51).
 
@@ -49,11 +59,12 @@ glob entry matches nothing. The maintainer decided the first two in GL#52.
 
 ### Negative Consequences
 
-- The behaviour when all entries resolve to nothing is not unified yet. Rector,
-  PHP CS Fixer and Fractor fall back to the project root, PHPStan falls back to
-  the paths of its neon configuration, and Composer Normalize reports that no
-  `composer.json` was found. The warnings make this visible but do not change
-  it.
+- A configuration whose scan paths all point to missing directories, which
+  used to analyse the project root or the tool's own paths, now fails. This is
+  intended, but it can surface in existing CI setups.
+- With only the default scan paths and none of them present, the tool-specific
+  fallbacks remain (project root for Rector, PHP CS Fixer and Fractor; neon
+  paths for PHPStan).
 - Missing directory entries remain silent, which can hide a typo in a directory
   name.
 
@@ -75,7 +86,19 @@ glob entry matches nothing. The maintainer decided the first two in GL#52.
 ### Alternative 2: Fail the command when a glob entry matches nothing
 - Strict, but a single stale entry in a shared configuration would block every
   run, including CI pipelines.
-- Not chosen; a warning keeps the run going while showing the problem.
+- Not chosen; a warning keeps the run going while showing the problem. The run
+  stops only when no configured entry resolves at all (see Decision).
+
+### Alternative 4: Stop whenever no scan path resolves, including the defaults
+- Consistent, but a project without `packages/` that relies on the defaults
+  would fail without any configuration change.
+- Not chosen; the stop applies to paths configured by the user only.
+
+### Alternative 5: Keep the tool fallbacks and print a summary warning
+- Least disruptive, but the tools would still analyse something other than
+  what was configured, contrary to the rule that the project root is never
+  added.
+- Not chosen.
 
 ### Alternative 3: Change the working directory instead of escaping the root
 - Running `glob()` with the project root as working directory avoids escaping,
@@ -87,4 +110,5 @@ glob entry matches nothing. The maintainer decided the first two in GL#52.
 - GL#52: Glob patterns in tool-level paths.scan resolve to no directory
 - GL#45: paths.scan replaces the default scan paths
 - GL#51: check of the user documentation against the actual behaviour
-- `src/Utility/PathScanner.php`, `src/Tool/Runner/ScanPathWarnings.php`
+- `src/Utility/PathScanner.php`, `src/Tool/Runner/ScanPathWarnings.php`,
+  `src/Tool/Runner/ScanPathGuard.php`

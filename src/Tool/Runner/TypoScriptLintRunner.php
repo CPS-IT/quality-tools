@@ -98,6 +98,6 @@ final readonly class TypoScriptLintRunner implements ToolRunnerInterface
 
         $configuration = $this->configLoader->load($projectRoot);
 
-        return $configuration->getResolvedPathsForTool(ToolName::TypoScriptLint->value);
+        return ScanPathGuard::resolvePaths($configuration, ToolName::TypoScriptLint->value);
     }
 }
