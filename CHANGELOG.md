@@ -33,6 +33,7 @@ See [ADR-0006](docs/architecture/0006-typo3-aligned-trunk-based-versioning.md) f
 - If qt passes no paths to PHPStan, the memory estimate now counts the files in `parameters.paths` of the PHPStan configuration (read with `phpstan dump-parameters`); before, it counted no files and used the limit for an empty project (GL#57)
 - Vendor namespace entries in `paths.scan` (e.g. `cpsit/*`, `cpsit/*/Classes`) now resolve in the vendor directory; before, they were treated as paths relative to the project root and matched nothing. Scan and exclude entries starting with `vendor/` now follow a custom composer `vendor-dir` such as `app/vendor` (GL#59)
 - `PathResolutionService` keeps its path scanner and vendor directory per project root; before, it reused those of the first project root for every later root. A single `qt` run was not affected (GL#61)
+- `lint:phpstan` no longer leaves an empty `phpstan_*` file in the system temp directory on each run with several paths or exclude paths, writes the paths of its temporary config as quoted NEON strings (a path with ` #`, `'` or `%` broke the config), and runs `phpstan dump-parameters` at most once per command (GL#79)
 
 ### Added
 - Schema entry `tools.composer-normalize` (`enabled`, `paths`); `paths.scan` there replaces the directories searched for `composer.json` files (GL#49)

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cpsit\QualityTools\Tool\Runner;
 
 use Cpsit\QualityTools\Configuration\ConfigurationLoaderInterface;
+use Cpsit\QualityTools\Exception\FileSystemException;
 use Cpsit\QualityTools\Messaging\OutputCollectorInterface;
 use Cpsit\QualityTools\Service\MemoryOptimizer;
 use Cpsit\QualityTools\Service\ProcessExecutor;
@@ -15,7 +16,7 @@ use Cpsit\QualityTools\Tool\Runner\DTO\ToolRunResult;
 use Cpsit\QualityTools\Tool\ToolName;
 use Symfony\Component\Filesystem\Path;
 
-final readonly class PhpStanRunner implements ToolRunnerInterface
+final class PhpStanRunner implements ToolRunnerInterface
 {
     private const string DEFAULT_CONFIG_FILE = 'phpstan.neon';
     private const string OPTION_LEVEL = 'level';
@@ -23,12 +24,22 @@ final readonly class PhpStanRunner implements ToolRunnerInterface
     private const string CONFIG_LEVEL = 'level';
     private const string CONFIG_MEMORY_LIMIT = 'memory_limit';
     private const string PARAMETER_PATHS = 'paths';
+    private const string TEMPORARY_FILE_PREFIX = 'phpstan_';
+    private const string TEMPORARY_FILE_SUFFIX = '.neon';
+
+    /**
+     * parameters.paths read from a PHPStan configuration, keyed by config path
+     * and project root, so describe() and run() start "dump-parameters" once.
+     *
+     * @var array<string, list<string>>
+     */
+    private array $configuredPaths = [];
 
     public function __construct(
-        private ProcessExecutor $processExecutor,
-        private ProjectEnvironment $projectEnv,
-        private ConfigurationLoaderInterface $configLoader,
-        private ?MemoryOptimizer $memoryOptimizer = null,
+        private readonly ProcessExecutor $processExecutor,
+        private readonly ProjectEnvironment $projectEnv,
+        private readonly ConfigurationLoaderInterface $configLoader,
+        private readonly ?MemoryOptimizer $memoryOptimizer = null,
     ) {
     }
 
@@ -72,44 +83,43 @@ final readonly class PhpStanRunner implements ToolRunnerInterface
         $toolConfig = $configuration->getToolConfig(ToolName::PhpStan->value);
         $excludePaths = $configuration->getResolvedExcludePathsForTool(ToolName::PhpStan->value, $targetPaths);
 
-        // If multiple paths or exclude paths, create a temporary neon config
-        // that includes the base config and sets paths and excludePaths
-        if (\count($targetPaths) > 1 || $excludePaths !== []) {
-            $temporaryConfigPath = $this->createTemporaryConfig(
-                $this->toAbsolutePath($configPath, $projectRoot),
-                $targetPaths,
-                $excludePaths,
-            );
-        }
-
-        $actualConfigPath = $temporaryConfigPath ?? $configPath;
-
-        $command = [
-            $this->projectEnv->getVendorBinPath() . '/phpstan',
-            'analyse',
-            '--configuration=' . $actualConfigPath,
-        ];
-
-        $level = $this->resolveLevel($request, $toolConfig);
-        if ($level !== null) {
-            $command[] = '--level=' . $level;
-        }
-
         $memoryLimit = $this->resolveExplicitMemoryLimit($request, $toolConfig)
             ?? $this->memoryOptimizer?->calculateMemoryLimit(
                 ToolName::PhpStan->value,
                 $this->resolveEstimationPaths($targetPaths, $configPath, $projectRoot),
             );
-        if ($memoryLimit !== null) {
-            $command[] = '--memory-limit=' . $memoryLimit;
-        }
-
-        // For single path, pass it directly on the command line
-        if ($temporaryConfigPath === null && \count($targetPaths) === 1) {
-            $command[] = $targetPaths[0];
-        }
 
         try {
+            // If multiple paths or exclude paths, create a temporary neon config
+            // that includes the base config and sets paths and excludePaths
+            if (\count($targetPaths) > 1 || $excludePaths !== []) {
+                $temporaryConfigPath = $this->createTemporaryConfig(
+                    $this->toAbsolutePath($configPath, $projectRoot),
+                    $targetPaths,
+                    $excludePaths,
+                );
+            }
+
+            $command = [
+                $this->projectEnv->getVendorBinPath() . '/phpstan',
+                'analyse',
+                '--configuration=' . ($temporaryConfigPath ?? $configPath),
+            ];
+
+            $level = $this->resolveLevel($request, $toolConfig);
+            if ($level !== null) {
+                $command[] = '--level=' . $level;
+            }
+
+            if ($memoryLimit !== null) {
+                $command[] = '--memory-limit=' . $memoryLimit;
+            }
+
+            // For single path, pass it directly on the command line
+            if ($temporaryConfigPath === null && \count($targetPaths) === 1) {
+                $command[] = $targetPaths[0];
+            }
+
             $exitCode = $this->processExecutor->executeWithCollector(
                 $command,
                 $projectRoot,
@@ -213,6 +223,16 @@ final readonly class PhpStanRunner implements ToolRunnerInterface
      */
     private function readConfiguredPaths(string $configPath, string $projectRoot): array
     {
+        $cacheKey = $configPath . "\0" . $projectRoot;
+
+        return $this->configuredPaths[$cacheKey] ??= $this->dumpConfiguredPaths($configPath, $projectRoot);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function dumpConfiguredPaths(string $configPath, string $projectRoot): array
+    {
         $output = $this->processExecutor->executeAndCapture(
             [
                 $this->projectEnv->getVendorBinPath() . '/phpstan',
@@ -259,14 +279,16 @@ final readonly class PhpStanRunner implements ToolRunnerInterface
      * Create a temporary neon config that includes the base config and sets paths and excludePaths.
      *
      * The exclude paths only exclude files from analysis ("analyse"), so PHPStan can
-     * still discover classes in them, e.g. in vendor/.
+     * still discover classes in them, e.g. in vendor/. A base config with the list
+     * form "excludePaths: [...]" is compatible: PHPStan normalizes it to
+     * "analyseAndScan" before the included configs are merged.
      *
      * @param list<string> $paths
      * @param list<string> $excludePaths
      */
     private function createTemporaryConfig(string $baseConfigPath, array $paths, array $excludePaths): string
     {
-        $content = \sprintf("includes:\n    - %s\n\nparameters:\n", $baseConfigPath);
+        $content = \sprintf("includes:\n    - %s\n\nparameters:\n", $this->toNeonString($baseConfigPath));
 
         if ($paths !== []) {
             // "paths!" replaces the paths of the included config instead of merging with them
@@ -277,10 +299,30 @@ final readonly class PhpStanRunner implements ToolRunnerInterface
             $content .= "    excludePaths:\n        analyse:\n" . $this->formatNeonList($excludePaths, 12);
         }
 
-        $tempFile = tempnam(sys_get_temp_dir(), 'phpstan_') . '.neon';
-        file_put_contents($tempFile, $content);
+        return $this->writeTemporaryFile($content);
+    }
 
-        return $tempFile;
+    /**
+     * Write the content to a unique file with the ".neon" suffix PHPStan expects.
+     * tempnam() reserves the unique name; the file is renamed instead of creating
+     * a second one next to it.
+     */
+    private function writeTemporaryFile(string $content): string
+    {
+        $reservedFile = tempnam(sys_get_temp_dir(), self::TEMPORARY_FILE_PREFIX);
+        if ($reservedFile === false) {
+            throw new FileSystemException('Could not create a temporary PHPStan configuration in ' . sys_get_temp_dir(), FileSystemException::ERROR_FILE_NOT_WRITABLE);
+        }
+
+        $temporaryFile = $reservedFile . self::TEMPORARY_FILE_SUFFIX;
+        if (!rename($reservedFile, $temporaryFile) || file_put_contents($temporaryFile, $content) === false) {
+            @unlink($reservedFile);
+            @unlink($temporaryFile);
+
+            throw new FileSystemException('Could not write the temporary PHPStan configuration ' . $temporaryFile, FileSystemException::ERROR_FILE_NOT_WRITABLE, filePath: $temporaryFile);
+        }
+
+        return $temporaryFile;
     }
 
     /**
@@ -290,6 +332,16 @@ final readonly class PhpStanRunner implements ToolRunnerInterface
     {
         $prefix = str_repeat(' ', $indentation) . '- ';
 
-        return implode('', array_map(static fn (string $entry): string => $prefix . $entry . "\n", $entries));
+        return implode('', array_map(fn (string $entry): string => $prefix . $this->toNeonString($entry) . "\n", $entries));
+    }
+
+    /**
+     * Quote a path as a NEON string: single quotes keep characters such as " #",
+     * "[" or ":" as part of the path, and "%%" stops PHPStan from reading
+     * "%name%" as a parameter.
+     */
+    private function toNeonString(string $value): string
+    {
+        return "'" . str_replace(["'", '%'], ["''", '%%'], $value) . "'";
     }
 }
