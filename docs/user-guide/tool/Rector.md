@@ -1,72 +1,70 @@
 TYPO3 Rector
 =============
 
-TYPO3 Rector automated code modernization tool with automatic resource optimization.
+TYPO3 Rector automated code modernization with a memory limit that qt estimates
+from the size of the analysed code.
 
 ## CLI Command Usage (Recommended)
 
 ### Lint Command (Analysis Only)
 
-Use the CLI command to analyze modernization opportunities with automatic optimization:
+Runs Rector with `--dry-run`:
 
 ```shell
-# Lint command with automatic optimization
 $ vendor/bin/qt lint:rector
-Project Analysis: Analyzing TYPO3 project structure...
-Project Analysis: Found 1,001 files (174 PHP files) in /packages
-Optimization: Setting Rector memory limit to 690M for medium project
-Optimization: Enabling parallel processing and caching for improved performance
+Analyzing 2 configured paths:
+  [1] /path/to/project/config/system
+  [2] /path/to/project/packages
+Aggregated Project Analysis (across all paths):
+  Total project size: small (2 files, 9 lines)
+  Total PHP files: 1 (combined complexity score: 4)
+Optimization Profile (based on total workload):
+  Memory limit: 256M
+  Parallel processing: not supported by this tool
+  Progress indicator: disabled
+  Tool-specific memory: 384M
 
-[Rector analysis follows...]
+[Rector output follows...]
 ```
 
 ### Fix Command (Apply Changes)
 
-Apply automated code modernization with automatic optimization:
-
 ```shell
-# Fix command with automatic optimization
 $ vendor/bin/qt fix:rector
-Project Analysis: Analyzing TYPO3 project structure...
-Project Analysis: Found 1,001 files (174 PHP files) in /packages
-Optimization: Setting Rector memory limit to 690M for medium project
-Optimization: Enabling caching and optimized processing for performance
-
-[Rector fixes applied...]
 ```
 
-**Key Benefits:**
-- **Automatic Memory Management**: Dynamically calculates optimal memory limit (690M for medium projects)
-- **Performance Optimization**: 50%+ improvement on large projects through caching and parallel processing
-- **Smart Path Scoping**: Analyzes `/packages` directory by default for TYPO3 projects
-- **Memory Issue Resolution**: Prevents memory exhaustion during code transformation
-- **Zero Configuration**: Works optimally without any setup
+The output before the run is the same as for the lint command.
+
+The "Tool-specific memory" value is passed to Rector as PHP `memory_limit`. qt does
+not change Rector's parallel or cache settings; Rector's own defaults apply.
+
+By default qt processes the `paths.scan` entries, which are `packages/` and
+`config/system/` unless configured otherwise. See
+[Paths Section](../configuration/reference.md#paths-section).
 
 ### CLI Options
 
 ```shell
-# Basic analysis (uses the configured TYPO3 version target, default: typo3-13)
+# Basic analysis (uses the configured TYPO3 version target, default: typo3-14)
 vendor/bin/qt lint:rector
 
 # Apply fixes
 vendor/bin/qt fix:rector
 
-# Custom path
+# Custom path (must be an existing directory)
 vendor/bin/qt lint:rector --path=./custom/extension
 
-# Custom memory limit (overrides automatic calculation)
-vendor/bin/qt fix:rector --memory-limit=1024M
-
-# Disable automatic optimization
+# Hide the optimization profile
 vendor/bin/qt lint:rector --no-optimization
-
-# Optimization details shown by default
-# (use --no-optimization to disable)
 ```
+
+`--no-optimization` only hides the optimization profile and prints
+"Optimization disabled by --no-optimization flag" instead. The calculated memory
+limit is still applied. The Rector commands have no `--memory-limit` option.
 
 ## TYPO3 Version Targeting
 
-The package ships two versioned Rector configurations that can be selected independently:
+The package ships two versioned Rector configurations:
 
 | Config file                  | TYPO3 target | Rector set              |
 |------------------------------|--------------|-------------------------|
@@ -78,7 +76,7 @@ The package ships two versioned Rector configurations that can be selected indep
 ### Selecting the version via `.quality-tools.yaml`
 
 The `tools.rector.level` setting controls which versioned config is used when no
-explicit `--config` override is provided:
+explicit `--config` option is given:
 
 ```yaml
 quality-tools:
@@ -91,27 +89,28 @@ quality-tools:
 quality-tools:
   tools:
     rector:
-      level: "typo3-14"   # opts a project in to TYPO3 v14 rules
+      level: "typo3-14"   # TYPO3 v14 rules (default)
 ```
 
-The default value is `typo3-13`, so existing projects without an explicit `level`
-setting continue to receive v13 rules until they opt in.
+The default value is `typo3-14`. Projects that need the v13 rules have to set
+`level: "typo3-13"`.
 
 ### Targeting a version explicitly via --config
 
+The path given to `--config` is resolved relative to the project root, so point it
+to the vendor directory:
+
 ```shell
 # Analyze against TYPO3 v13 rules
-vendor/bin/qt lint:rector --config config/rector-typo3-13.php
+vendor/bin/qt lint:rector --config vendor/cpsit/quality-tools/config/rector-typo3-13.php
 
 # Analyze against TYPO3 v14 rules
-vendor/bin/qt lint:rector --config config/rector-typo3-14.php
+vendor/bin/qt lint:rector --config vendor/cpsit/quality-tools/config/rector-typo3-14.php
 ```
 
 ## Direct Tool Usage (Alternative)
 
 ### Default Configuration (Analysis Only)
-
-For direct tool usage without optimization:
 
 ```shell
 # Uses the stable-default alias (currently rector-typo3-14.php)
@@ -124,142 +123,58 @@ $ app/vendor/bin/rector -c app/vendor/cpsit/quality-tools/config/rector-typo3-13
 $ app/vendor/bin/rector -c app/vendor/cpsit/quality-tools/config/rector-typo3-14.php --dry-run
 ```
 
-**Note**: Direct usage does not include automatic optimization and may encounter memory issues on large projects.
+Run directly, the shipped configurations process `config/system/` and `packages/`
+of the TYPO3 project.
+
+**Note**: Direct usage does not set a calculated memory limit.
 
 ### Apply Fixes (Direct Usage)
-
-Apply fixes directly without optimization:
 
 ```shell
 $ app/vendor/bin/rector -c app/vendor/cpsit/quality-tools/config/rector-typo3-13.php
 ```
 
-## Optimization Details
+## Memory Limit
 
-### Automatic Memory Allocation
-
-Rector memory limits are automatically calculated based on project size:
-
-| Project Size | File Range | Memory Limit | Typical Use Case |
-|-------------|-----------|--------------|------------------|
-| Small | < 100 files | 384M | Small extensions |
-| Medium | 100-1000 files | 690M | Standard TYPO3 sites |
-| Large | 1000-5000 files | 1200M | Complex multi-site projects |
-| Enterprise | > 5000 files | 2048M | Large enterprise installations |
-
-**Note**: Rector requires the highest memory allocation among all tools due to the complexity of code transformation operations.
-
-### Performance Optimization
-
-**Automatic Features:**
-- **Caching**: Enabled automatically to speed up repeated runs
-- **Parallel Processing**: Enabled for projects with 500+ files
-- **Memory Efficiency**: Prevents memory exhaustion during AST transformations
-- **Smart Scoping**: Focuses on `/packages` directory for TYPO3 projects
-- **Progress Indication**: Shows transformation progress for long-running operations
-
-### Example Output
-
-**Small Project Analysis:**
-```
-Project Analysis: Found 45 files (12 PHP files) in /packages
-Optimization: Setting Rector memory limit to 384M for small project
-Optimization: Standard processing mode with caching enabled
-Performance: Analysis completed in 12.4 seconds
-```
-
-**Large Project Processing:**
-```
-Project Analysis: Found 2,847 files (423 PHP files) in /packages
-Optimization: Setting Rector memory limit to 1200M for large project
-Optimization: Enabling parallel processing, caching, and chunked processing
-Performance: Applied 43 changes in 3m 12s (estimated 6m 45s without optimization)
-Memory Usage: Peak 847M / 1200M allocated
-```
+qt estimates the memory limit from the number and complexity of the files in the
+analysed paths. For Rector the multiplier is 1.5, the highest of all tools, which
+gives a minimum of 384M and a maximum of 2048M. The calculation is described in
+[Memory Calculation](../optimization.md#memory-calculation).
 
 ## Troubleshooting
 
 ### Memory Issues
 
-If you still encounter memory issues with automatic optimization:
+The qt commands for Rector have no option to set the memory limit. If the
+calculated limit is not sufficient, process a smaller directory or run Rector
+directly with a higher limit:
 
 ```shell
-# Increase memory manually
-vendor/bin/qt fix:rector --memory-limit=2048M
-
-# Optimization details shown by default
-# (use --no-optimization to disable)
-
-# Disable optimization if needed
-vendor/bin/qt fix:rector --no-optimization
-```
-
-### Performance Issues
-
-```shell
-# Verify optimization is working (details shown by default)
-vendor/bin/qt lint:rector
-
-# Should show project analysis and optimization decisions
-# If not optimizing, check TYPO3 project detection
-```
-
-### Large Codebase Processing
-
-```shell
-# For very large codebases, use maximum memory
-vendor/bin/qt fix:rector --memory-limit=2048M
-
-# Or process specific directories
+# Process a specific directory
 vendor/bin/qt fix:rector --path=./packages/specific-extension
 
-# Clear cache if experiencing issues
-rm -rf /tmp/rector_cache
+# Run directly with a higher memory limit
+php -d memory_limit=2048M app/vendor/bin/rector \
+  -c app/vendor/cpsit/quality-tools/config/rector.php
 ```
 
-### Common Error Resolution
+### Cache Issues
 
-**"Allowed memory size exhausted" (Before Optimization):**
-```
-# This error is now prevented by automatic memory allocation
-# But if you see it with --no-optimization, use:
-vendor/bin/qt fix:rector --memory-limit=2048M
+Rector caches its results in `rector_cached_files` in the system temp directory.
+To clear the cache, run Rector once with `--clear-cache`:
+
+```shell
+app/vendor/bin/rector -c app/vendor/cpsit/quality-tools/config/rector.php --clear-cache --dry-run
 ```
 
-**"No files found to process" (Path Issues):**
-```
-# Check if you're in the right directory (details shown by default)
-vendor/bin/qt lint:rector
+### Unexpected Paths or No Files Found
 
-# Or specify custom path
+The first lines of the output list the processed paths. If they are not what you
+expect, check `paths.scan` in `.quality-tools.yaml` or pass `--path`:
+
+```shell
 vendor/bin/qt lint:rector --path=./src
 ```
 
-**Slow Performance on Large Projects:**
-```
-# Verify caching and parallel processing are enabled (details shown by default)
-vendor/bin/qt fix:rector
-
-# Should show "Enabling parallel processing and caching"
-```
-
-## TYPO3-Specific Optimizations
-
-### Automatic TYPO3 Detection
-
-The system automatically detects TYPO3 projects and applies specific optimizations:
-
-- **Path Scoping**: Defaults to `/packages` directory instead of entire project
-- **TYPO3 Rules**: Uses TYPO3-specific Rector rules for optimal modernization
-- **Configuration**: Uses the version selected by `tools.rector.level` (default: `typo3-13`)
-- **Performance**: Optimized for typical TYPO3 project structures
-
-### Memory Multipliers
-
-Rector uses the highest memory multiplier (3.0x) among all tools because:
-- **AST Transformation**: Code transformation requires significant memory
-- **Rule Processing**: Multiple rules processed simultaneously
-- **File Caching**: In-memory caching of parsed files
-- **Dependency Analysis**: Complex dependency graph analysis
-
-This ensures reliable processing even on the most complex TYPO3 installations.
+How qt finds the project root is described in
+[Project Detection](../project-detection.md).

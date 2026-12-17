@@ -53,7 +53,9 @@ ls -la vendor/bin/qt
 
 **Error:**
 ```
-Fatal error: This package requires PHP version 8.3 or higher
+Composer detected issues in your platform:
+
+Your Composer dependencies require a PHP version ">= 8.3.0". You are running 8.2.x.
 ```
 
 **Solutions:**
@@ -63,102 +65,34 @@ php --version
 
 # Use specific PHP version if multiple installed
 /usr/bin/php8.3 vendor/bin/qt --version
-
-# Update composer.json platform requirements
-composer config platform.php 8.3
-composer update
 ```
 
 ### Project Detection Issues
 
-#### TYPO3 Project Root Not Found
+#### Project Root Not Found
 
 **Error:**
 ```
-TYPO3 project root not found. Please run this command from within a TYPO3 project directory, or set the QT_PROJECT_ROOT environment variable.
+Composer project root not found. Please run this command from within a Composer project directory, or set the QT_PROJECT_ROOT environment variable.
 ```
 
-**Diagnosis Steps:**
-
-1. **Verify Current Location:**
-```bash
-pwd
-ls -la composer.json
-```
-
-2. **Check TYPO3 Dependencies:**
-```bash
-grep -E "typo3/(cms-core|cms|minimal)" composer.json
-```
-
-3. **Enable Debug Mode:**
-```bash
-QT_DEBUG=true vendor/bin/qt --version
-```
-
-**Solutions:**
-
-1. **Run from TYPO3 Project Directory:**
-```bash
-# Navigate to project root
-cd /path/to/your/typo3/project
-vendor/bin/qt --version
-```
-
-2. **Add TYPO3 Dependencies:**
-```bash
-# Add TYPO3 core to composer.json
-composer require typo3/cms-core:^13.4
-```
-
-3. **Use Environment Variable Override:**
-```bash
-export QT_PROJECT_ROOT=/path/to/your/typo3/project
-vendor/bin/qt --version
-```
-
-#### Invalid composer.json
-
-**Error:**
-```
-Failed to parse composer.json
-```
-
-**Diagnosis:**
-```bash
-# Validate JSON syntax
-cat composer.json | python -m json.tool
-
-# Or use composer to validate
-composer validate
-```
+qt uses the nearest directory with a `composer.json`, searching upward from
+the current directory, or the directory in `QT_PROJECT_ROOT`. The content of
+`composer.json` is not checked. `qt --version` and `qt list` work without a
+project root.
 
 **Solutions:**
 ```bash
-# Fix JSON syntax errors manually
-# Use an IDE with JSON validation
-# Or restore from backup/version control
+# Run from the project directory
+cd /path/to/your/project
+vendor/bin/qt config:show
 
-git checkout composer.json
-composer install
+# Or set the project root explicitly
+export QT_PROJECT_ROOT=/path/to/your/project
+vendor/bin/qt config:show
 ```
 
-#### Permission Denied Reading composer.json
-
-**Error:**
-```
-Permission denied: /path/to/composer.json
-```
-
-**Solutions:**
-```bash
-# Check file permissions
-ls -la composer.json
-
-# Fix permissions if needed
-chmod 644 composer.json
-sudo chown $USER:$USER composer.json
-```
+See [Project Detection](project-detection.md) for details.
 
 ### Runtime Issues
 
@@ -193,65 +127,51 @@ source ~/.bashrc
 
 **Error:**
 ```
-Fatal error: Allowed memory size exhausted
+Fatal error: Allowed memory size of ... bytes exhausted
 ```
+
+The tools run as separate processes with a memory limit calculated by qt.
+Raising the memory limit of the `qt` process itself (`php -d memory_limit=...
+vendor/bin/qt`) does not change the limit of the tool.
 
 **Solutions:**
 ```bash
-# Increase PHP memory limit temporarily
-php -d memory_limit=512M vendor/bin/qt --version
+# PHPStan: set the limit explicitly
+vendor/bin/qt lint:phpstan --memory-limit=2G
 
-# Or set globally in php.ini
-echo "memory_limit = 512M" >> /etc/php/8.3/cli/php.ini
-
-# Check current limit
-php -r "echo ini_get('memory_limit');"
+# Rector, PHP CS Fixer, Fractor: analyze smaller parts of the project
+vendor/bin/qt lint:rector --path=packages/my_extension
 ```
 
-#### Timeout Issues
+See [Memory Calculation](optimization.md#memory-calculation) for how the limit
+is calculated and which overrides exist.
+
+#### Process Timeout
 
 **Error:**
 ```
-Maximum execution time exceeded
+The process "..." exceeded the timeout of 300 seconds.
 ```
+
+qt stops a tool after 300 seconds. The PHP setting `max_execution_time` does
+not change this limit.
 
 **Solutions:**
 ```bash
-# Increase time limit
-php -d max_execution_time=300 vendor/bin/qt --version
-
-# Disable time limit for CLI (careful!)
-php -d max_execution_time=0 vendor/bin/qt --version
+# Analyze smaller parts of the project
+vendor/bin/qt lint:phpstan --path=packages/my_extension
 ```
 
 ## Debugging Techniques
-
-### Enable Debug Mode
-
-Get detailed execution information:
-
-```bash
-# Enable debug output
-export QT_DEBUG=true
-vendor/bin/qt --version
-
-# Or for single command
-QT_DEBUG=true vendor/bin/qt --version
-```
 
 ### Increase Verbosity
 
 Use verbose options for more information:
 
 ```bash
-# Level 1 verbose
-vendor/bin/qt --version -v
-
-# Level 2 verbose
-vendor/bin/qt --version -vv
-
-# Level 3 debug
-vendor/bin/qt --version -vvv
+# Verbose output, e.g. configuration sources and error details
+vendor/bin/qt config:show -v
+vendor/bin/qt lint:phpstan -v
 ```
 
 ### Check System Requirements
@@ -357,31 +277,10 @@ composer --version
 # Project information
 pwd
 ls -la composer.json
-grep -E "typo3/(cms-core|cms|minimal)" composer.json
 
 # Tool information
-QT_DEBUG=true vendor/bin/qt --version 2>&1 | tee debug.log
-```
-
-### Debug Log Analysis
-
-Common patterns in debug output:
-
-```
-# Successful detection
-Project root detection started
-Environment variable QT_PROJECT_ROOT: not set
-Starting filesystem traversal from: /current/directory
-Found composer.json: /path/to/project/composer.json
-TYPO3 dependencies found: typo3/cms-core
-Project root confirmed: /path/to/project
-
-# Failed detection
-Project root detection started
-Environment variable QT_PROJECT_ROOT: not set
-Starting filesystem traversal from: /current/directory
-No composer.json found after 10 levels
-TYPO3 project root not found
+vendor/bin/qt --version
+vendor/bin/qt config:show -v 2>&1 | tee config-debug.log
 ```
 
 ### Recovery Procedures
@@ -419,7 +318,6 @@ composer install
 **Causes:**
 - Very deep directory structure
 - Slow filesystem (network drives)
-- Many composer.json files to check
 
 **Solutions:**
 ```bash
@@ -428,7 +326,7 @@ export QT_PROJECT_ROOT=/path/to/project
 
 # Run from project root to minimize traversal
 cd /path/to/project
-vendor/bin/qt --version
+vendor/bin/qt config:show
 ```
 
 ### Memory Usage
@@ -436,25 +334,8 @@ vendor/bin/qt --version
 **Monitor memory usage:**
 ```bash
 # Check memory usage during execution
-/usr/bin/time -v vendor/bin/qt --version
+/usr/bin/time -v vendor/bin/qt lint:phpstan
 
 # Or with simple monitoring
 ps aux | grep php
 ```
-
-## Known Limitations
-
-### Current Version Limitations
-
-1. **Limited Commands**: Only basic help and version commands available
-2. **No Configuration Files**: Only environment variable configuration
-3. **Single Project**: Cannot handle multiple TYPO3 projects simultaneously
-4. **Limited Error Recovery**: Minimal automatic error recovery
-
-### Planned Improvements
-
-- Enhanced error messages
-- Configuration file support
-- Multiple project handling
-- Automatic error recovery
-- Better Windows support

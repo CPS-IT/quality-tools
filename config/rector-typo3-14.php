@@ -1,8 +1,8 @@
 <?php
 
 // This file contains the Rector configuration targeting TYPO3 v14.
-// Use this file explicitly when you need to analyze code against TYPO3 v14 rules:
-//   vendor/bin/qt lint:rector --config config/rector-typo3-14.php
+// Selected with tools.rector.level: "typo3-14" (default) or explicitly:
+//   vendor/bin/qt lint:rector --config vendor/cpsit/quality-tools/config/rector-typo3-14.php
 
 declare(strict_types=1);
 

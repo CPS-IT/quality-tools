@@ -1,30 +1,36 @@
 PHPStan
 =======
 
-PHPStan static analysis tool with automatic resource optimization.
+PHPStan static analysis with a memory limit that qt estimates from the size of the analysed code.
 
 ## CLI Command Usage (Recommended)
 
-### Automatic Optimization
-
-The recommended way to use PHPStan is through the CLI command which provides automatic optimization:
+### Lint Command
 
 ```shell
-# Lint command with automatic optimization
 $ vendor/bin/qt lint:phpstan
-Project Analysis: Analyzing TYPO3 project structure...
-Project Analysis: Found 1,001 files (174 PHP files) in /packages
-Optimization: Setting PHPStan memory limit to 552M for medium project
-Optimization: Enabling parallel processing for improved performance
+Analyzing 2 configured paths:
+  [1] /path/to/project/config/system
+  [2] /path/to/project/packages
+Aggregated Project Analysis (across all paths):
+  Total project size: small (2 files, 9 lines)
+  Total PHP files: 1 (combined complexity score: 4)
+Optimization Profile (based on total workload):
+  Memory limit: 256M
+  Parallel processing: disabled
+  Progress indicator: disabled
+  Tool-specific memory: 307M
 
-[PHPStan analysis follows...]
+[PHPStan output follows...]
 ```
 
-**Key Benefits:**
-- **Automatic Memory Management**: Dynamically calculates optimal memory limit (552M for medium projects)
-- **Smart Path Scoping**: Analyzes `/packages` directory by default for TYPO3 projects
-- **Performance Optimization**: Enables parallel processing for large projects
-- **Zero Configuration**: Works optimally without any setup
+The value passed to PHPStan as `--memory-limit` is the "Tool-specific memory" line.
+The other lines of the optimization profile are informational; qt does not pass
+parallel or progress settings to PHPStan, so PHPStan's own settings apply.
+
+By default qt analyses the `paths.scan` entries, which are `packages/` and
+`config/system/` unless configured otherwise. See
+[Paths Section](../configuration/reference.md#paths-section).
 
 ### CLI Options
 
@@ -32,37 +38,43 @@ Optimization: Enabling parallel processing for improved performance
 # Basic usage
 vendor/bin/qt lint:phpstan
 
-# Custom analysis level
+# Custom analysis level (overrides tools.phpstan.level and the level in the neon file)
 vendor/bin/qt lint:phpstan --level=8
 
-# Custom memory limit (overrides automatic calculation)
+# Custom memory limit (overrides tools.phpstan.memory_limit and the calculated value)
 vendor/bin/qt lint:phpstan --memory-limit=1024M
 
-# Custom path
+# Custom path (must be an existing directory)
 vendor/bin/qt lint:phpstan --path=./custom/extension
 
-# Disable automatic optimization
-vendor/bin/qt lint:phpstan --no-optimization
+# Custom PHPStan configuration file
+vendor/bin/qt lint:phpstan --config=phpstan.neon
 
-# Optimization details shown by default
-# (use --no-optimization to disable)
+# Hide the optimization profile
+vendor/bin/qt lint:phpstan --no-optimization
 ```
+
+`--no-optimization` only hides the optimization profile and prints
+"Optimization disabled by --no-optimization flag" instead. The calculated memory
+limit is still passed to PHPStan. To set the limit yourself, use `--memory-limit`
+or `tools.phpstan.memory_limit`.
 
 ## Direct Tool Usage (Alternative)
 
 ### Default Configuration
 
-For direct tool usage without optimization, scan all PHP files in the packages directory:
+The shipped `phpstan.neon` analyses `packages/` and `config/system/` below the
+directory PHPStan is run from, at level 6:
 
 ```shell
 $ app/vendor/bin/phpstan analyse -c app/vendor/cpsit/quality-tools/config/phpstan.neon
 ```
 
-**Note**: Direct usage does not include automatic optimization and may encounter memory issues on large projects.
+**Note**: Direct usage does not set a calculated memory limit.
 
 ### Custom Path (Direct Usage)
 
-Scan specific directory with direct tool usage:
+Scan a specific directory with direct tool usage:
 ```shell
 $ app/vendor/bin/phpstan analyse -c phpstan.neon \
   ./<path to extension>
@@ -70,87 +82,53 @@ $ app/vendor/bin/phpstan analyse -c phpstan.neon \
 
 ### Custom Level (Direct Usage)
 
-Use custom analysis level with direct tool usage:
+Use a custom analysis level with direct tool usage:
 ```shell
 $ app/vendor/bin/phpstan analyse \
   -c app/vendor/cpsit/quality-tools/config/phpstan.neon \
   --level=2
 ```
 
-## Optimization Details
+## Memory Limit
 
-### Automatic Memory Allocation
-
-PHPStan memory limits are automatically calculated based on project size:
-
-| Project Size | File Range | Memory Limit | Typical Use Case |
-|-------------|-----------|--------------|------------------|
-| Small | < 100 files | 256M | Small extensions |
-| Medium | 100-1000 files | 552M | Standard TYPO3 sites |
-| Large | 1000-5000 files | 1024M | Complex multi-site projects |
-| Enterprise | > 5000 files | 2048M | Large enterprise installations |
-
-### Performance Optimization
-
-**Automatic Features:**
-- **Parallel Processing**: Enabled for projects with 500+ files
-- **Memory Efficiency**: Prevents memory exhaustion on large codebases
-- **Smart Scoping**: Focuses on `/packages` directory for TYPO3 projects
-- **Progress Indication**: Shows analysis progress for long-running operations
-
-### Example Output
-
-**Small Project:**
-```
-Project Analysis: Found 45 files (12 PHP files) in /packages
-Optimization: Setting PHPStan memory limit to 256M for small project
-Optimization: Standard processing mode selected
-Performance: Analysis completed in 8.2 seconds
-```
-
-**Large Project:**
-```
-Project Analysis: Found 2,847 files (423 PHP files) in /packages
-Optimization: Setting PHPStan memory limit to 1024M for large project
-Optimization: Enabling parallel processing for improved performance
-Performance: Analysis completed in 2m 15s (estimated 4m 30s without optimization)
-Memory Usage: Peak 687M / 1024M allocated
-```
+qt estimates the memory limit from the number and complexity of the files in the
+analysed paths. For PHPStan the estimate is multiplied by 1.2, which gives a minimum
+of 307M and a maximum of 2048M. If qt passes no paths, the estimate uses the
+`parameters.paths` of the PHPStan configuration. The calculation is described in
+[Memory Calculation](../optimization.md#memory-calculation).
 
 ## Troubleshooting
 
 ### Memory Issues
 
-If you still encounter memory issues with automatic optimization:
+If PHPStan runs out of memory, set the limit explicitly:
 
 ```shell
-# Increase memory manually
 vendor/bin/qt lint:phpstan --memory-limit=2048M
-
-# Optimization details shown by default
-# (use --no-optimization to disable)
-
-# Disable optimization if needed
-vendor/bin/qt lint:phpstan --no-optimization
 ```
 
-### Performance Issues
+or in `.quality-tools.yaml`:
 
-```shell
-# Verify optimization is working (details shown by default)
-vendor/bin/qt lint:phpstan
-
-# Should show project analysis and optimization decisions
-# If not optimizing, check TYPO3 project detection
+```yaml
+quality-tools:
+  tools:
+    phpstan:
+      memory_limit: "2048M"
 ```
+
+### Unexpected Paths or Project Root
+
+The first lines of the output list the analysed paths. If they are not what you
+expect, check `paths.scan` in `.quality-tools.yaml` or pass `--path`. How qt finds
+the project root is described in [Project Detection](../project-detection.md).
 
 ### Analysis Level Issues
 
 ```shell
-# Start with lower level for large projects
+# Start with a lower level for large projects
 vendor/bin/qt lint:phpstan --level=2
 
-# Gradually increase level as issues are resolved
+# Gradually increase the level as issues are resolved
 vendor/bin/qt lint:phpstan --level=6  # Default level
 vendor/bin/qt lint:phpstan --level=8  # Strict analysis
 ```

@@ -1,45 +1,47 @@
 PHP CS Fixer
 =============
 
-PHP CS Fixer coding standards tool with automatic resource optimization.
+PHP CS Fixer with the TYPO3 coding standards and a memory limit that qt estimates
+from the size of the analysed code.
 
 ## CLI Command Usage (Recommended)
 
 ### Lint Command (Analysis Only)
 
-Use the CLI command to analyze code style issues with automatic optimization:
+Runs PHP CS Fixer with `--dry-run --diff`:
 
 ```shell
-# Lint command with automatic optimization
 $ vendor/bin/qt lint:php-cs-fixer
-Project Analysis: Analyzing TYPO3 project structure...
-Project Analysis: Found 1,001 files (174 PHP files) in /packages
-Optimization: Setting PHP CS Fixer memory limit to 460M for medium project
-Optimization: Enabling parallel processing for improved performance
+Analyzing 2 configured paths:
+  [1] /path/to/project/config/system
+  [2] /path/to/project/packages
+Aggregated Project Analysis (across all paths):
+  Total project size: small (2 files, 9 lines)
+  Total PHP files: 1 (combined complexity score: 4)
+Optimization Profile (based on total workload):
+  Memory limit: 256M
+  Parallel processing: disabled
+  Progress indicator: disabled
+  Tool-specific memory: 256M
 
-[PHP CS Fixer analysis follows...]
+[PHP CS Fixer output follows...]
 ```
 
 ### Fix Command (Apply Changes)
 
-Apply coding standards fixes with automatic optimization:
-
 ```shell
-# Fix command with automatic optimization
 $ vendor/bin/qt fix:php-cs-fixer
-Project Analysis: Analyzing TYPO3 project structure...
-Project Analysis: Found 1,001 files (174 PHP files) in /packages
-Optimization: Setting PHP CS Fixer memory limit to 460M for medium project
-Optimization: Processing files with optimized memory allocation
-
-[PHP CS Fixer fixes applied...]
 ```
 
-**Key Benefits:**
-- **Automatic Memory Management**: Dynamically calculates optimal memory limit (460M for medium projects)
-- **Smart Path Scoping**: Analyzes `/packages` directory by default for TYPO3 projects
-- **Memory Issue Resolution**: Prevents memory exhaustion on large codebases
-- **Zero Configuration**: Works optimally without any setup
+The output before the run is the same as for the lint command.
+
+The "Tool-specific memory" value is passed to PHP CS Fixer as PHP `memory_limit`.
+The other lines of the optimization profile are informational; qt does not pass
+parallel or progress settings to PHP CS Fixer.
+
+By default qt processes the `paths.scan` entries, which are `packages/` and
+`config/system/` unless configured otherwise. See
+[Paths Section](../configuration/reference.md#paths-section).
 
 ### CLI Options
 
@@ -50,130 +52,71 @@ vendor/bin/qt lint:php-cs-fixer
 # Apply fixes
 vendor/bin/qt fix:php-cs-fixer
 
-# Custom path
+# Custom path (must be an existing directory)
 vendor/bin/qt lint:php-cs-fixer --path=./custom/extension
 
-# Custom memory limit (overrides automatic calculation)
-vendor/bin/qt fix:php-cs-fixer --memory-limit=768M
+# Custom PHP CS Fixer configuration file
+vendor/bin/qt lint:php-cs-fixer --config=.php-cs-fixer.php
 
-# Disable automatic optimization
+# Hide the optimization profile
 vendor/bin/qt lint:php-cs-fixer --no-optimization
-
-# Optimization details shown by default
-# (use --no-optimization to disable)
 ```
+
+`--no-optimization` only hides the optimization profile and prints
+"Optimization disabled by --no-optimization flag" instead. The calculated memory
+limit is still applied. The PHP CS Fixer commands have no `--memory-limit` option.
 
 ## Direct Tool Usage (Alternative)
 
 ### Default Configuration (Analysis Only)
 
-For direct tool usage without optimization:
-
 ```shell
 $ app/vendor/bin/php-cs-fixer fix --dry-run --config=app/vendor/cpsit/quality-tools/config/php-cs-fixer.php
 ```
 
-**Note**: Direct usage does not include automatic optimization and may encounter memory issues on large projects.
+Run directly, the shipped configuration processes `config/system/` and `packages/`
+of the root package.
+
+**Note**: Direct usage does not set a calculated memory limit.
 
 ### Apply Fixes (Direct Usage)
-
-Apply fixes directly without optimization:
 
 ```shell
 $ app/vendor/bin/php-cs-fixer fix --config=app/vendor/cpsit/quality-tools/config/php-cs-fixer.php
 ```
 
-## Optimization Details
+## Memory Limit
 
-### Automatic Memory Allocation
-
-PHP CS Fixer memory limits are automatically calculated based on project size:
-
-| Project Size | File Range | Memory Limit | Typical Use Case |
-|-------------|-----------|--------------|------------------|
-| Small | < 100 files | 256M | Small extensions |
-| Medium | 100-1000 files | 460M | Standard TYPO3 sites |
-| Large | 1000-5000 files | 768M | Complex multi-site projects |
-| Enterprise | > 5000 files | 1536M | Large enterprise installations |
-
-### Performance Optimization
-
-**Automatic Features:**
-- **Memory Efficiency**: Prevents memory exhaustion during file processing
-- **Smart Scoping**: Focuses on `/packages` directory for TYPO3 projects
-- **Optimized Processing**: Uses efficient file processing for large codebases
-- **Progress Indication**: Shows processing progress for operations with many files
-
-### Example Output
-
-**Small Project Analysis:**
-```
-Project Analysis: Found 45 files (12 PHP files) in /packages
-Optimization: Setting PHP CS Fixer memory limit to 256M for small project
-Optimization: Standard processing mode selected
-Performance: Analysis completed in 3.2 seconds
-```
-
-**Large Project Processing:**
-```
-Project Analysis: Found 2,847 files (423 PHP files) in /packages
-Optimization: Setting PHP CS Fixer memory limit to 768M for large project
-Optimization: Enabling optimized file processing for performance
-Performance: Fixed 127 files in 1m 43s (estimated 3m 20s without optimization)
-Memory Usage: Peak 523M / 768M allocated
-```
+qt estimates the memory limit from the number and complexity of the files in the
+analysed paths. For PHP CS Fixer the multiplier is 1.0, which gives a minimum of
+256M and a maximum of 2048M. The calculation is described in
+[Memory Calculation](../optimization.md#memory-calculation).
 
 ## Troubleshooting
 
 ### Memory Issues
 
-If you still encounter memory issues with automatic optimization:
+The qt commands for PHP CS Fixer have no option to set the memory limit. If the
+calculated limit is not sufficient, process a smaller directory or run PHP CS Fixer
+directly with a higher limit:
 
 ```shell
-# Increase memory manually
-vendor/bin/qt fix:php-cs-fixer --memory-limit=1024M
-
-# Optimization details shown by default
-# (use --no-optimization to disable)
-
-# Disable optimization if needed
-vendor/bin/qt fix:php-cs-fixer --no-optimization
-```
-
-### Performance Issues
-
-```shell
-# Verify optimization is working (details shown by default)
-vendor/bin/qt lint:php-cs-fixer
-
-# Should show project analysis and optimization decisions
-# If not optimizing, check TYPO3 project detection
-```
-
-### Large File Processing
-
-```shell
-# For very large files, you may need more memory
-vendor/bin/qt fix:php-cs-fixer --memory-limit=2048M
-
-# Or process specific directories
+# Process a specific directory
 vendor/bin/qt fix:php-cs-fixer --path=./packages/specific-extension
+
+# Run directly with a higher memory limit
+php -d memory_limit=2048M app/vendor/bin/php-cs-fixer fix \
+  --config=app/vendor/cpsit/quality-tools/config/php-cs-fixer.php
 ```
 
-### Common Error Resolution
+### Unexpected Paths or No Files Found
 
-**"Allowed memory size exhausted" (Before Optimization):**
-```
-# This error is now prevented by automatic memory allocation
-# But if you see it with --no-optimization, use:
-vendor/bin/qt fix:php-cs-fixer --memory-limit=1024M
-```
+The first lines of the output list the processed paths. If they are not what you
+expect, check `paths.scan` in `.quality-tools.yaml` or pass `--path`:
 
-**"No files found to fix" (Path Issues):**
-```
-# Check if you're in the right directory (details shown by default)
-vendor/bin/qt lint:php-cs-fixer
-
-# Or specify custom path
+```shell
 vendor/bin/qt lint:php-cs-fixer --path=./src
 ```
+
+How qt finds the project root is described in
+[Project Detection](../project-detection.md).
