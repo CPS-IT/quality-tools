@@ -1,79 +1,54 @@
 # Configuration
 
-CPSIT Quality Tools can be customized using environment variables and runtime options. This guide covers all available configuration options.
+CPSIT Quality Tools can be customized with YAML configuration files, environment variables and command line options. This guide gives an overview. All configuration keys, their defaults and their effect are listed in the [Configuration Reference](configuration/reference.md).
 
 ## Environment Variables
 
 ### QT_PROJECT_ROOT
 
-Override automatic TYPO3 project detection by specifying the project root directory.
+Sets the project root directory and skips the automatic detection.
 
 **Usage:**
 ```bash
-export QT_PROJECT_ROOT=/path/to/your/typo3/project
+export QT_PROJECT_ROOT=/path/to/your/project
 ```
 
 **Examples:**
 
 ```bash
 # Unix/Linux/macOS - Temporary override
-QT_PROJECT_ROOT=/var/www/mysite vendor/bin/qt --version
+QT_PROJECT_ROOT=/var/www/mysite vendor/bin/qt lint:phpstan
 
 # Unix/Linux/macOS - Persistent override
 export QT_PROJECT_ROOT=/var/www/mysite
-vendor/bin/qt --version
+vendor/bin/qt lint:phpstan
 
 # Windows - Temporary override
-set QT_PROJECT_ROOT=C:\xampp\htdocs\mysite && vendor\bin\qt --version
+set QT_PROJECT_ROOT=C:\xampp\htdocs\mysite && vendor\bin\qt lint:phpstan
 
 # Windows - Persistent override
 setx QT_PROJECT_ROOT "C:\xampp\htdocs\mysite"
-vendor\bin\qt --version
+vendor\bin\qt lint:phpstan
 ```
 
 **When to Use:**
-- Automatic project detection fails
-- Working with non-standard project structures
+- Automatic project detection finds the wrong directory, e.g. a package with its own `composer.json`
 - Running from outside the project directory
-- CI/CD pipeline integration
-- Docker container environments
+- CI/CD pipelines and Docker containers
 
 **Requirements:**
-- Path must exist and be a directory
-- The tool will use this path as the project root without TYPO3 validation
+- The path must exist and be a directory. Otherwise it is ignored and the automatic detection is used.
+- The path is used as the project root without further checks.
+
+See [Project Detection](project-detection.md) for the automatic detection.
 
 ### QT_DEBUG
 
-Enable debug mode to get detailed error information and execution traces.
-
-**Usage:**
-```bash
-export QT_DEBUG=true
-```
-
-**Examples:**
+If `QT_DEBUG` is set to `true` and qt stops with an unexpected error, the stack trace of that error is printed in addition to the error message. It has no other effect.
 
 ```bash
-# Temporary debug mode
-QT_DEBUG=true vendor/bin/qt --version
-
-# Persistent debug mode
-export QT_DEBUG=true
-vendor/bin/qt --version
+QT_DEBUG=true vendor/bin/qt lint:phpstan
 ```
-
-**Debug Output Includes:**
-- Detailed error messages
-- Full exception stack traces
-- Project detection steps
-- File system traversal information
-- Dependency validation results
-
-**When to Use:**
-- Troubleshooting project detection issues
-- Investigating command failures
-- Development and testing
-- Bug reporting
 
 ## Command-Line Options
 
@@ -86,11 +61,11 @@ These options are available for all commands:
 | `--help`    | `-h`   | Display help information                        | -        |
 | `--version` | `-V`   | Display version information                     | -        |
 | `--verbose` | `-v`   | Increase verbosity (can be used multiple times) | Normal   |
-| `--quiet`   | `-q`   | Suppress output                                 | -        |
+| `--quiet`   | `-q`   | Only errors are displayed                       | -        |
+
+The tool commands also accept `--path`, and all except `lint:composer` and `fix:composer` accept `--config`; `lint:phpstan` accepts `--level` and `--memory-limit`. Use `--help` on a command to see its options.
 
 ### Verbosity Levels
-
-Control output detail with the verbose option:
 
 ```bash
 # Normal output
@@ -98,81 +73,70 @@ vendor/bin/qt lint:rector
 
 # Verbose output (-v)
 vendor/bin/qt lint:rector -v
-
-# Very verbose output (-vv)
-vendor/bin/qt lint:rector -vv
-
-# Debug level output (-vvv)
-vendor/bin/qt lint:rector -vvv
 ```
 
-**Verbosity Levels:**
-- **Normal**: Standard output with essential information
-- **Verbose (-v)**: Additional operational details
-- **Very Verbose (-vv)**: Detailed process information
-- **Debug (-vvv)**: Full debug information including internal state
+With `-v` the commands show additional information, for example the analysed paths and, for `config:show`, the configuration files that were read. `-vv` and `-vvv` are accepted as in any Symfony Console application.
 
 ### Quiet Mode
 
 Suppress all output except errors:
 
 ```bash
-# Quiet execution
-vendor/bin/qt --version --quiet
-
-# Combine with other options
-vendor/bin/qt --quiet [command]
+vendor/bin/qt lint:phpstan --quiet
 ```
 
 ## Configuration Files
 
-### Unified Configuration System
+### Files That Are Read
 
-The tool implements a unified configuration system with hierarchical overrides that allows projects to customize quality tool configurations at multiple levels. This provides powerful configuration management while maintaining simplicity for basic use cases.
+qt reads the following YAML files, if they exist. Every existing file is read and merged; they are not alternatives.
 
-### Configuration Precedence Hierarchy
-
-Configuration sources are applied in the following order (highest to lowest priority):
-
-1. **Command Line Arguments** - Highest priority
-2. **Project Root Configuration** - `quality-tools.yaml` in project root
-3. **Config Directory Configuration** - `quality-tools.yaml` in `config/` directory
-4. **Tool-Specific Project Configuration** - Tool config files in the project root
-5. **Tool-Specific Config Directory** - Tool config files in `config/` directory
-6. **Global User Configuration** - `~/.quality-tools.yaml` in user's home directory
-7. **Package Defaults** - Lowest priority
+| Location                     | File names                                                                      |
+|------------------------------|---------------------------------------------------------------------------------|
+| Home directory               | `~/.quality-tools.yaml`                                                         |
+| `config/` of the project     | `config/quality-tools.yaml`, `config/.quality-tools.yaml`, `config/quality-tools.yml` |
+| Project root                 | `quality-tools.yaml`, `.quality-tools.yaml`, `quality-tools.yml`                |
 
 `quality-tools.yaml` files in package directories (e.g. `packages/*/quality-tools.yaml`) are not read.
 
-### YAML Configuration Files
+### Merge Order
 
-The system looks for YAML configuration files in the following locations:
+The sources are merged in this order; a later source overrides an earlier one:
 
-#### Global User Configuration
-- `~/.quality-tools.yaml` (user's home directory)
+1. Package defaults
+2. `~/.quality-tools.yaml`
+3. `config/quality-tools.yaml`, then `config/.quality-tools.yaml`, then `config/quality-tools.yml`
+4. `quality-tools.yaml`, then `.quality-tools.yaml`, then `quality-tools.yml` in the project root
+5. Command line options (`--config`, `--path`, and `--level` / `--memory-limit` of `lint:phpstan`)
 
-#### Project Root
-- `quality-tools.yaml`
-- `.quality-tools.yaml`
-- `quality-tools.yml`
+If several files exist in the same directory, the last one in the list wins. Using one file per directory avoids surprises.
 
-#### Config Directory
-- `config/quality-tools.yaml`
-- `config/.quality-tools.yaml`
-- `config/quality-tools.yml`
+Merge rules:
 
-### Tool-Specific Configuration Files
+- **Single values** (strings, numbers, booleans): the later source replaces the value.
+- **Sections** (`project`, `tools`, `tools.<tool>`, ...): merged key by key.
+- **Lists** (`paths.scan`, `paths.exclude`, `tools.<tool>.paths.scan`, ...): combined across files, duplicates are removed.
+- **`paths.scan`**: the first `paths.scan` of your files replaces the default scan paths (`packages/`, `config/system/`); lists from further files are added to it. `tools.<tool>.paths.scan` replaces the global scan paths for that tool.
+- **`paths.exclude`**: combined with the default exclude paths. The defaults cannot be removed by configuration.
+- **Relative paths** are resolved against the project root, regardless of which file sets them.
 
-Tool-specific configuration files provide advanced configuration options for each tool. There are two ways to use them:
+See [How Scan Paths Are Resolved](configuration/reference.md#how-scan-paths-are-resolved) and [How Exclude Paths Are Applied](configuration/reference.md#how-exclude-paths-are-applied) for details.
+
+Each file is validated against the JSON schema. If a file is invalid and other configuration files exist, the invalid file is skipped; `qt config:show -v` lists it under "Some configuration files could not be loaded". If it is the only file, the command stops with an error.
+
+### Tool Configuration Files
+
+By default qt runs each tool with the configuration shipped in this package. A project can provide its own tool configuration instead.
 
 #### Auto-Discovery
-The system automatically discovers tool configuration files in standard locations:
+
+qt uses these files if they exist:
 
 **Project Root:**
 - `rector.php` (Rector)
 - `phpstan.neon`, `phpstan.neon.dist` (PHPStan)
 - `.php-cs-fixer.dist.php`, `.php-cs-fixer.php` (PHP CS Fixer)
-- `typoscript-lint.yml` (TypoScript Lint)
+- `typoscript-lint.yml`, `typoscript-lint.yaml` (TypoScript Lint)
 - `fractor.php` (Fractor)
 
 **Config Directory:**
@@ -180,127 +144,120 @@ The system automatically discovers tool configuration files in standard location
 - `config/phpstan.neon`
 - `config/.php-cs-fixer.dist.php`
 - `config/.php-cs-fixer.php`
-- `config/typoscript-lint.yml`
+- `config/typoscript-lint.yml`, `config/typoscript-lint.yaml`
 - `config/fractor.php`
 
 #### Custom Configuration Files
-You can also specify custom configuration file paths in your `.quality-tools.yaml`:
+
+A different file can be set with `config_file`:
 
 ```yaml
 quality-tools:
   tools:
     rector:
-      enabled: true
       config_file: "custom/my-rector-config.php"
 
     phpstan:
-      enabled: true
       config_file: "config/custom/phpstan.neon"
 
     php-cs-fixer:
-      enabled: true
       config_file: ".php-cs-fixer.custom.php"
 ```
 
-#### Configuration Precedence
-The system follows this precedence order (highest to lowest):
-1. Command-line `--config` option
-2. Custom `config_file` in YAML configuration
-3. Auto-discovered tool configuration files
-4. Tool settings in YAML configuration
-5. Package default configurations
+- `config_file` is read from the project-root and `config/` files only, not from `~/.quality-tools.yaml`.
+- The path is relative to the project root.
+- A path that does not exist is ignored; qt then uses auto-discovery or the shipped configuration.
+
+#### Which Tool Configuration Is Used
+
+1. The `--config` option of the command
+2. `config_file` in the YAML configuration
+3. An auto-discovered tool configuration file
+4. The configuration shipped with this package (for Rector and Fractor selected by `tools.<tool>.level`)
+
+A project's tool configuration file replaces only the shipped tool configuration. qt still passes the scan paths, the exclude paths and, for PHPStan, `tools.phpstan.level` and `tools.phpstan.memory_limit` to the tool. Custom Rector, Fractor and PHP CS Fixer configurations apply the exclude paths only if they read them; see [How Exclude Paths Are Applied](configuration/reference.md#how-exclude-paths-are-applied).
 
 ### Configuration Usage Examples
 
 #### Global User Configuration
 
-Create a global default configuration that applies to all your projects:
+Defaults for all your projects:
 
 ```yaml
 # ~/.quality-tools.yaml
 quality-tools:
   project:
     php_version: "8.4"
-    typo3_version: "13.4"
 
   tools:
     phpstan:
-      enabled: true
       level: 6
       memory_limit: "2G"
 
   paths:
     exclude:
-      - "var/"
-      - "vendor/"
       - ".git/"
 ```
 
 #### Basic Project Configuration
 
-Override global defaults for a specific project:
-
 ```yaml
-# project-root/quality-tools.yaml
+# project-root/.quality-tools.yaml
 quality-tools:
   project:
-    name: "my-project"
-    php_version: "8.4"  # Override global default
+    php_version: "8.4"  # Overrides the global value
 
   tools:
     rector:
       level: "typo3-13"
-      enabled: true
 
     phpstan:
-      level: 8  # Higher than global default
+      level: 8  # Overrides the global value
 
   paths:
     scan:
       - "packages/"
       - "src/"
     exclude:
-      - "var/"
-      - "public/"
+      - "packages/legacy/"
 ```
 
-#### Config Directory Overrides
-
-Environment-specific or deployment-specific overrides:
+#### Config Directory Configuration
 
 ```yaml
 # project-root/config/quality-tools.yaml
 quality-tools:
   tools:
     phpstan:
-      level: 5  # Lower level for development
-
-    php-cs-fixer:
-      preset: "custom"
+      level: 5
 
   paths:
     exclude:
-      - "legacy/"  # Additional exclusion
+      - "legacy/"  # Added to the other exclude paths
 ```
+
+Note that a project-root file overrides single values of this file: with both examples above, PHPStan runs at level 8.
 
 #### Tool-Specific Configuration
 
-When you need complex tool-specific configuration that goes beyond the unified YAML format:
+When the YAML options are not sufficient, provide a tool configuration file:
 
 ```php
 <?php
 // project-root/rector.php
+use Rector\Config\RectorConfig;
+use Rector\ValueObject\PhpVersion;
+
 return RectorConfig::configure()
-    ->withPaths(['src/', 'packages/'])
     ->withPhpVersion(PhpVersion::PHP_84)
     ->withRules([
-        // Complex Rector-specific configuration
+        // Project-specific Rector configuration
     ]);
 ```
 
 ### Environment Variable Interpolation
 
-Configuration files support environment variable interpolation with default values:
+Values in the YAML files can contain placeholders for environment variables:
 
 ```yaml
 quality-tools:
@@ -315,36 +272,21 @@ quality-tools:
 
   paths:
     scan:
-      - "${PROJECT_SRC_DIR:-src/}"
+      - "${SCAN_PATH:-src/}"
       - "packages/"
 ```
 
-### Configuration Merging Strategies
-
-The system uses different merging strategies based on the type of configuration data:
-
-#### Arrays
-- **Indexed Arrays**: Merge and remove duplicates
-- **Path Arrays**: Special handling for relative paths and deduplication
-- **Associative Arrays**: Deep merge with override
-
-#### Objects
-- **Deep Merge**: Recursively merge object properties
-- **Override Protection**: Lower priority values are preserved unless explicitly overridden
-
-#### Scalar Values
-- **Complete Override**: Higher priority sources completely replace lower priority values
-
-#### Special Cases
-- **Scan Paths**: `paths.scan` from your configuration replaces the default scan paths (`packages/`, `config/system/`); lists from several of your own configuration files are combined. `tools.<tool>.paths.scan` replaces the global scan paths for that tool. `paths.exclude` is combined with the default exclude paths.
-- **Tool Config Files**: When present, completely override unified configuration for that tool
-- **Path Resolution**: Relative paths are resolved relative to their source file location
+- The placeholders are replaced as text before the YAML is parsed.
+- `${VAR:-default}` and `${VAR:default}` use the default if the variable is not set.
+- `${VAR}` becomes an empty string if the variable is not set.
+- Leave placeholders for numbers and booleans unquoted.
+- Only the variables listed in [Allowed Variables](configuration/environment-variables.md#allowed-variables) can be used.
 
 ### Configuration Management Commands
 
 #### Configuration Show Command
 
-Display current configuration:
+Displays the merged configuration:
 
 ```bash
 # Show current configuration as YAML
@@ -353,25 +295,22 @@ vendor/bin/qt config:show
 # Show configuration as JSON
 vendor/bin/qt config:show --format=json
 
-# Show configuration with verbose output (includes sources)
+# Also list the configuration files that were read
 vendor/bin/qt config:show -v
 ```
 
 #### Configuration Validate Command
 
-Validate configuration files:
-
 ```bash
-# Validate configuration
 vendor/bin/qt config:validate
-
-# Validate with verbose output
 vendor/bin/qt config:validate -v
 ```
 
+`config:validate` runs only if a configuration file exists in the project root (`.quality-tools.yaml`, `quality-tools.yaml` or `quality-tools.yml`). Otherwise it prints "No YAML configuration file found in project root." and exits with 0. It does not report files in `config/` or `~/.quality-tools.yaml` that were skipped because they are invalid; use `config:show -v` for those.
+
 #### Configuration Initialize Command
 
-Create initial configuration files:
+Creates a `.quality-tools.yaml` in the project root:
 
 ```bash
 # Create initial configuration file
@@ -383,100 +322,80 @@ vendor/bin/qt config:init --template=typo3-site-package
 vendor/bin/qt config:init --template=typo3-distribution
 vendor/bin/qt config:init --template=default
 
-# Force overwrite existing configuration
+# Overwrite an existing configuration file
 vendor/bin/qt config:init --force
-
-# Combine options
-vendor/bin/qt config:init --template=typo3-extension --force
 ```
 
 **Available Templates:**
-- `typo3-extension`: Optimized for TYPO3 extensions
-- `typo3-site-package`: Optimized for TYPO3 site packages
-- `typo3-distribution`: Optimized for TYPO3 distributions
-- `default`: General purpose configuration
+- `typo3-extension`: TYPO3 extensions
+- `typo3-site-package`: TYPO3 site packages
+- `typo3-distribution`: TYPO3 distributions
+- `default`: general purpose configuration
 
 ## Runtime Configuration
 
-### Working Directory Behavior
+### Project Root
 
-The tool adapts its behavior based on where it's executed:
+qt determines the project root in this order:
+
+1. `QT_PROJECT_ROOT`, if it is an existing directory
+2. The nearest directory with a `composer.json`, starting from the current working directory and searching upward (any Composer project; there is no TYPO3 check)
+3. Otherwise the command stops with an error
 
 ```bash
-# From project root - Uses current directory
-/path/to/project$ vendor/bin/qt --version
+# From project root - uses the current directory
+/path/to/project$ vendor/bin/qt lint:phpstan
 
-# From subdirectory - Searches upward automatically
-/path/to/project/packages/extension$ ../../vendor/bin/qt --version
+# From a subdirectory without composer.json - searches upward
+/path/to/project/var$ ../vendor/bin/qt lint:phpstan
 
-# With explicit project root - Uses specified directory
-/anywhere$ QT_PROJECT_ROOT=/path/to/project vendor/bin/qt --version
+# With explicit project root
+/anywhere$ QT_PROJECT_ROOT=/path/to/project /path/to/project/vendor/bin/qt lint:phpstan
 ```
 
-### Path Resolution
-
-The tool resolves paths in this order:
-
-1. **QT_PROJECT_ROOT environment variable** (if set)
-2. **Automatic detection** from current working directory
-3. **Error** if no valid TYPO3 project found
+Inside a package with its own `composer.json`, that package is taken as the project root. Set `QT_PROJECT_ROOT` in that case. See [Project Detection](project-detection.md).
 
 ## Integration Examples
 
 ### Development Environment
 
-Set up your development environment with persistent configuration:
-
 ```bash
 # ~/.bashrc or ~/.zshrc
 export QT_PROJECT_ROOT=/var/www/myproject
-export QT_DEBUG=false
-
-# Project-specific .env file
-echo "QT_PROJECT_ROOT=$(pwd)" >> .env
-echo "QT_DEBUG=false" >> .env
-source .env
 ```
 
 ### CI/CD Integration
-
-Configure for continuous integration:
 
 ```yaml
 # GitHub Actions example
 env:
   QT_PROJECT_ROOT: ${{ github.workspace }}
-  QT_DEBUG: false
 
 steps:
   - name: Run Quality Tools
-    run: vendor/bin/qt --version --quiet
+    run: vendor/bin/qt lint:phpstan
 ```
 
 ```yaml
 # GitLab CI example
 variables:
   QT_PROJECT_ROOT: $CI_PROJECT_DIR
-  QT_DEBUG: "false"
 
 script:
-  - vendor/bin/qt --version --quiet
+  - vendor/bin/qt lint:phpstan
 ```
 
 ### Docker Integration
 
-Use environment variables in Docker containers:
-
 ```dockerfile
 # Dockerfile
 ENV QT_PROJECT_ROOT=/var/www/html
-ENV QT_DEBUG=false
+```
 
-# Or with docker run
+```bash
 docker run \
   -e QT_PROJECT_ROOT=/app \
-  -e QT_DEBUG=true \
-  myimage vendor/bin/qt --version
+  myimage vendor/bin/qt lint:phpstan
 ```
 
 ```yaml
@@ -485,121 +404,43 @@ services:
   web:
     environment:
       - QT_PROJECT_ROOT=/var/www/html
-      - QT_DEBUG=false
-```
-
-## Configuration Validation
-
-### Environment Variable Validation
-
-The tool validates environment variables at runtime:
-
-```bash
-# Valid directory path
-export QT_PROJECT_ROOT=/existing/directory
-vendor/bin/qt --version  # Works - uses the specified directory as project root
-
-# Non-existent path
-export QT_PROJECT_ROOT=/nonexistent/path
-vendor/bin/qt --version  # Falls back to automatic TYPO3 project detection
-
-# File path instead of directory
-export QT_PROJECT_ROOT=/path/to/file.txt
-vendor/bin/qt --version  # Falls back to automatic TYPO3 project detection
-```
-
-**Note:** When QT_PROJECT_ROOT is set but invalid (non-existent or not a directory), the tool falls back to automatic TYPO3 project detection from the current working directory.
-
-### Debug Configuration Validation
-
-Test your configuration with debug mode:
-
-```bash
-QT_DEBUG=true vendor/bin/qt --version
-```
-
-Expected debug output when QT_PROJECT_ROOT is set:
-```
-Project root detection started
-Environment variable QT_PROJECT_ROOT: /path/to/directory
-Using project root from QT_PROJECT_ROOT: /path/to/directory
-CPSIT Quality Tools 1.0.0-dev
-```
-
-Expected debug output with automatic detection:
-```
-Project root detection started
-Searching for TYPO3 project from: /current/working/directory
-Found composer.json: /path/to/project/composer.json
-TYPO3 dependencies found: typo3/cms-core
-Project root confirmed: /path/to/project
-CPSIT Quality Tools 1.0.0-dev
 ```
 
 ## Configuration Troubleshooting
 
 ### Common Issues
 
-1. **Configuration Not Found**: Check file paths and permissions
-2. **Unexpected Values**: Review precedence hierarchy and debug configuration
-3. **Tool Not Working**: Verify tool-specific configuration syntax
-4. **Environment Variables**: Check variable names and default values
+1. **Configuration not found**: `config:show -v` lists the files that were read. Check the file names and the detected project root.
+2. **Unexpected values**: several files may set the same key; check the merge order above.
+3. **A file has no effect**: it may be invalid and skipped; `config:show -v` lists such files.
+4. **Environment variables are not replaced**: only allowed variables can be used, see [Allowed Variables](configuration/environment-variables.md#allowed-variables).
 
 ### Debug Commands
 
 ```bash
-# Show configuration with verbose output (includes sources)
+# Show configuration and the files that were read
 vendor/bin/qt config:show -v
 
-# Validate configuration with verbose output
+# Validate the project-root configuration file
 vendor/bin/qt config:validate -v
 
-# Show configuration as JSON for debugging
+# Show configuration as JSON
 vendor/bin/qt config:show --format=json
 ```
 
-### Getting Help
-
-1. Use `--help` flag with any command for detailed usage information
-2. Use `-v` or `--verbose` flag to see detailed configuration loading information
-3. Check file permissions and syntax if configuration isn't loading
-4. Refer to tool-specific documentation for advanced configuration options
-
 ## Best Practices
 
-### Project Setup
-
-1. **Global Defaults**: Set common preferences in `~/.quality-tools.yaml`
-2. **Project Customization**: Override only what you need in project root configuration
-3. **Environment Specific**: Use config directory for deployment-specific settings
-4. **Tool Complexity**: Use tool-specific files only when you need complex configuration
-
-### Configuration Organization
-
-1. **Start Simple**: Begin with project root configuration, add complexity as needed
-2. **Minimize Overrides**: Only override settings that differ from sensible defaults
-3. **Document Changes**: Comment why specific overrides were made
-4. **Version Control**: Commit configuration files, exclude environment-specific secrets
-
-### Performance Considerations
-
-1. **Avoid Deep Nesting**: Keep package directory structures reasonable
-2. **Tool-Specific Files**: Use only when unified YAML isn't sufficient
-3. **Environment Variables**: Use sparingly to avoid complexity
-
-### Team Collaboration
-
-1. **Shared standards**: Document required environment setup
-2. **Default behavior**: Rely on automatic detection when possible
-3. **Flexibility**: Provide override options for different development setups
-4. **Testing**: Test configuration on different environments
+1. **Global defaults**: put personal preferences in `~/.quality-tools.yaml`.
+2. **One project file**: use one configuration file in the project root and override only what differs from the defaults.
+3. **Tool configuration files**: use them only when the YAML options are not sufficient.
+4. **Version control**: commit the project configuration files.
 
 ### Migration Guide
 
 #### From Tool-Specific to Unified Configuration
 
-1. **Assess Current Setup**: Identify existing tool configuration files
-2. **Plan Configuration**: Decide which settings to centralize
-3. **Create Unified Config**: Set up `.quality-tools.yaml` with your settings
-4. **Test Thoroughly**: Verify that tools behave as expected
-5. **Clean Up**: Remove redundant tool-specific configuration files
+1. **Assess current setup**: identify existing tool configuration files.
+2. **Plan configuration**: decide which settings can be expressed in `.quality-tools.yaml`.
+3. **Create unified config**: set up `.quality-tools.yaml` with your settings.
+4. **Test**: compare the results of the tools before and after.
+5. **Clean up**: remove tool configuration files that are no longer needed.

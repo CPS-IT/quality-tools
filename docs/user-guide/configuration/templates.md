@@ -1,27 +1,44 @@
 # Project Templates Guide
 
-This guide covers the project template system that provides pre-configured setups for different types of TYPO3 projects.
+This guide describes the templates that `qt config:init` uses to create a `.quality-tools.yaml` file.
 
 ## Overview
 
-Project templates provide ready-to-use configurations optimized for specific project types. Instead of starting from scratch, you can initialize your configuration with a template that matches your project structure and requirements.
-
-**Benefits:**
-- **Quick Setup**: Get started in seconds with optimized defaults
-- **Best Practices**: Templates follow TYPO3 and project-specific best practices
-- **Customizable**: Templates serve as starting points for further customization
-- **Consistent**: Teams can use the same base configuration across projects
+A template is a starting point for the configuration of a project. `qt config:init` writes the selected template to `.quality-tools.yaml` in the project root. The file can then be adjusted like any other configuration file.
 
 ## Available Templates
 
-| Template             | Best For               | Key Features                                  |
-|----------------------|------------------------|-----------------------------------------------|
-| `default`            | General TYPO3 projects | Balanced configuration for typical projects   |
-| `typo3-extension`    | Extension development  | High analysis level, extension-specific paths |
-| `typo3-site-package` | Site package projects  | Site-focused paths, moderate analysis         |
-| `typo3-distribution` | TYPO3 distributions    | Distribution paths, high performance settings |
+| Template             | Intended for           | Scan paths                                 | PHPStan level | PHPStan memory |
+|----------------------|------------------------|--------------------------------------------|---------------|----------------|
+| `default`            | General TYPO3 projects | packages/, config/system/                  | 6             | 1G             |
+| `typo3-extension`    | Extension development  | Classes/, Configuration/, Tests/           | 8             | 512M           |
+| `typo3-site-package` | Site package projects  | packages/, config/                         | 6             | 1G             |
+| `typo3-distribution` | TYPO3 distributions    | packages/, config/system/, config/sites/   | 5             | 2G             |
+
+All templates set `php_version: "8.3"`, `typo3_version: "14.0"` and the Rector level `typo3-14`.
+
+## Keys Without Effect
+
+The generated files contain some keys that no tool runner currently reads. Changing them does not change how the tools run:
+
+- `tools.<tool>.enabled` - a tool with `enabled: false` still runs when its command is called
+- `output.*` (`verbosity`, `colors`, `progress`)
+- `performance.*` (`parallel`, `max_processes`, `cache_enabled`); parallel processing and memory are derived from the project size, see [Memory Calculation](../optimization.md#memory-calculation)
+- `project.typo3_version` and `project.name` - informational only; the TYPO3 target is selected with `tools.rector.level` and `tools.fractor.level`
+- `tools.fractor.indentation` and `tools.typoscript-lint.indentation`
+- `tools.php-cs-fixer.preset` and `tools.php-cs-fixer.cache`
+- `tools.rector.dry_run`
+
+The keys that take effect are `project.php_version` (Rector), `paths.scan`, `paths.exclude`, `tools.rector.level`, `tools.fractor.level`, `tools.phpstan.level`, `tools.phpstan.memory_limit`, `tools.<tool>.config_file` and `tools.<tool>.paths`. See the [Configuration Reference](reference.md) for details.
+
+Two consequences of the generated values:
+
+- `paths.exclude` is added to the default exclude list (for example `Tests/`, `public/`, `typo3/`). The default entries still apply and cannot be removed.
+- `tools.phpstan.level` and `tools.phpstan.memory_limit` override the level of a project `phpstan.neon`. Command line options (`--level`, `--memory-limit`) take precedence over both.
 
 ## Template Details
+
+In the listings below, `<name>` is the project name (see [Project Name Detection](#project-name-detection)).
 
 ### Default Template
 
@@ -32,13 +49,15 @@ Project templates provide ready-to-use configurations optimized for specific pro
 vendor/bin/qt config:init --template=default
 ```
 
-**Configuration:**
+**Generated file:**
 ```yaml
+# Quality Tools Configuration for <name>
+# This file configures all quality analysis tools for your TYPO3 project
 quality-tools:
   project:
-    name: "project-name"  # Detected from composer.json or directory
+    name: "<name>"
     php_version: "8.3"
-    typo3_version: "13.4"
+    typo3_version: "14.0"
 
   paths:
     scan:
@@ -52,7 +71,7 @@ quality-tools:
   tools:
     rector:
       enabled: true
-      level: "typo3-13"
+      level: "typo3-14"
 
     fractor:
       enabled: true
@@ -82,28 +101,30 @@ quality-tools:
     cache_enabled: true
 ```
 
+`config:init` without `--template` uses this template.
+
 ### TYPO3 Extension Template
 
-**Use Case:** Developing TYPO3 extensions for TER (TYPO3 Extension Repository)
+**Use Case:** Developing a single TYPO3 extension in its own repository
 
 **Command:**
 ```bash
 vendor/bin/qt config:init --template=typo3-extension
 ```
 
-**Key Differences:**
-- **Higher PHPStan level (8)** - Stricter analysis for public extensions
-- **Extension-specific paths** - Classes/, Configuration/, Tests/
-- **Lower memory usage** - Optimized for smaller codebases
-- **Single-threaded** - Better for smaller projects, easier debugging
+**Differences to the default template:**
+- Scan paths `Classes/`, `Configuration/`, `Tests/`
+- Excludes `var/`, `vendor/`, `.build/`
+- PHPStan level 8, memory limit 512M
 
-**Configuration:**
+**Generated file:**
 ```yaml
+# Quality Tools Configuration for <name> Extension
 quality-tools:
   project:
-    name: "vendor/extension-name"
+    name: "<name>"
     php_version: "8.3"
-    typo3_version: "13.4"
+    typo3_version: "14.0"
 
   paths:
     scan:
@@ -118,7 +139,7 @@ quality-tools:
   tools:
     rector:
       enabled: true
-      level: "typo3-13"
+      level: "typo3-14"
 
     fractor:
       enabled: true
@@ -126,8 +147,8 @@ quality-tools:
 
     phpstan:
       enabled: true
-      level: 8  # Higher level for extensions
-      memory_limit: "512M"  # Lower memory for smaller projects
+      level: 8
+      memory_limit: "512M"
 
     php-cs-fixer:
       enabled: true
@@ -142,32 +163,31 @@ quality-tools:
     colors: true
 
   performance:
-    parallel: false  # Single-threaded for better debugging
+    parallel: false
     cache_enabled: true
 ```
 
 ### TYPO3 Site Package Template
 
-**Use Case:** Client projects using TYPO3 site packages
+**Use Case:** Projects with site packages in `packages/`
 
 **Command:**
 ```bash
 vendor/bin/qt config:init --template=typo3-site-package
 ```
 
-**Key Differences:**
-- **Site package paths** - packages/, config/
-- **Moderate analysis level** - Balanced for client projects
-- **Parallel processing** - Better performance for multi-package projects
-- **Standard memory allocation** - 1G for typical site packages
+**Differences to the default template:**
+- Scan paths `packages/`, `config/` (all of `config/`, including `config/sites/`)
+- Excludes `var/`, `vendor/`, `public/`, `node_modules/`
 
-**Configuration:**
+**Generated file:**
 ```yaml
+# Quality Tools Configuration for <name> Site Package
 quality-tools:
   project:
-    name: "client-site-package"
+    name: "<name>"
     php_version: "8.3"
-    typo3_version: "13.4"
+    typo3_version: "14.0"
 
   paths:
     scan:
@@ -182,7 +202,7 @@ quality-tools:
   tools:
     rector:
       enabled: true
-      level: "typo3-13"
+      level: "typo3-14"
 
     fractor:
       enabled: true
@@ -214,26 +234,26 @@ quality-tools:
 
 ### TYPO3 Distribution Template
 
-**Use Case:** Large TYPO3 distributions with multiple sites and complex configurations
+**Use Case:** Larger TYPO3 installations with several sites
 
 **Command:**
 ```bash
 vendor/bin/qt config:init --template=typo3-distribution
 ```
 
-**Key Differences:**
-- **Distribution paths** - Includes config/sites/
-- **Lower PHPStan level (5)** - More lenient for complex distributions
-- **Higher memory allocation** - 2G for large codebases
-- **More parallel processes** - 8 processes for better performance
+**Differences to the default template:**
+- Scan paths additionally include `config/sites/`
+- Excludes `var/`, `vendor/`, `public/`, `node_modules/`, `.build/`
+- PHPStan level 5, memory limit 2G
 
-**Configuration:**
+**Generated file:**
 ```yaml
+# Quality Tools Configuration for <name> Distribution
 quality-tools:
   project:
-    name: "enterprise-distribution"
+    name: "<name>"
     php_version: "8.3"
-    typo3_version: "13.4"
+    typo3_version: "14.0"
 
   paths:
     scan:
@@ -250,7 +270,7 @@ quality-tools:
   tools:
     rector:
       enabled: true
-      level: "typo3-13"
+      level: "typo3-14"
 
     fractor:
       enabled: true
@@ -258,8 +278,8 @@ quality-tools:
 
     phpstan:
       enabled: true
-      level: 5  # More lenient for complex projects
-      memory_limit: "2G"  # More memory for large projects
+      level: 5
+      memory_limit: "2G"
 
     php-cs-fixer:
       enabled: true
@@ -276,7 +296,7 @@ quality-tools:
 
   performance:
     parallel: true
-    max_processes: 8  # More processes for large projects
+    max_processes: 8
     cache_enabled: true
 ```
 
@@ -285,196 +305,141 @@ quality-tools:
 ### Basic Initialization
 
 ```bash
-# Initialize with default template
+# Initialize with the default template
 vendor/bin/qt config:init
 
-# Initialize with specific template
+# Initialize with a specific template
 vendor/bin/qt config:init --template=typo3-extension
 
-# Force overwrite existing configuration
+# Overwrite an existing configuration file
 vendor/bin/qt config:init --template=typo3-site-package --force
 ```
 
+Without `--force`, `config:init` does not overwrite an existing `.quality-tools.yaml` and prints a hint to use `--force`. An unknown template name is rejected with the list of available templates.
+
 ### Project Name Detection
 
-Templates automatically detect your project name from:
+The project name in the generated file is taken from:
 
-1. **composer.json** - Uses the `name` field
-2. **Directory name** - Falls back to current directory name
+1. **composer.json** - the `name` field
+2. **Directory name** - the name of the project root directory, if composer.json is missing, has no `name` or is not valid JSON
+
+The project root is detected as described in [Project Detection](../project-detection.md).
 
 **Example composer.json:**
 ```json
 {
-  "name": "vendor/my-awesome-extension",
+  "name": "vendor/my-extension",
   "type": "typo3-cms-extension"
 }
 ```
 
-**Generated template:**
+**Generated file (excerpt):**
 ```yaml
+# Quality Tools Configuration for vendor/my-extension Extension
 quality-tools:
   project:
-    name: "vendor/my-awesome-extension"
+    name: "vendor/my-extension"
 ```
 
 ## Customizing Templates
 
 ### Post-Initialization Customization
 
-After initializing with a template, customize the configuration for your specific needs:
+After initializing with a template, edit `.quality-tools.yaml` for the project:
 
 ```bash
-# Initialize base template
 vendor/bin/qt config:init --template=typo3-extension
-
-# Edit the generated file
 nano .quality-tools.yaml
 ```
 
 **Common customizations:**
 
-1. **Adjust PHPStan level** for your project's maturity
-2. **Add or remove scan paths** based on your project structure
-3. **Configure tool-specific settings** for your workflow
-4. **Set up environment variables** for flexible deployment
+1. **Adjust the PHPStan level** for the state of the code base
+2. **Add or remove scan paths** to match the project structure
+3. **Select the TYPO3 target** with `tools.rector.level` and `tools.fractor.level` (`typo3-13` or `typo3-14`)
+4. **Use environment variables** for values that differ between environments
 
 ### Example Customizations
 
-#### Legacy Project (Lower Standards)
+#### Legacy Project
 ```yaml
 quality-tools:
-  project:
-    name: "legacy-project"
-
   tools:
     phpstan:
       level: 3  # Lower level for legacy code
 
     rector:
-      enabled: false  # Skip modernization for now
+      level: "typo3-13"  # Target TYPO3 13
 ```
 
-#### High-Quality Extension (Stricter Standards)
+#### Stricter Extension
 ```yaml
 quality-tools:
-  project:
-    name: "premium-extension"
-
   tools:
     phpstan:
-      level: 9  # Maximum strictness
+      level: 9  # Highest level accepted by the configuration schema
       memory_limit: "1G"
-
-    php-cs-fixer:
-      preset: "typo3"
-      cache: true
 ```
 
 #### Multi-Site Distribution
 ```yaml
 quality-tools:
-  project:
-    name: "multi-tenant-distribution"
-
   paths:
     scan:
       - "packages/"
       - "config/system/"
       - "config/sites/"
       - "custom/extensions/"
-
-  performance:
-    max_processes: 12  # High parallelism
-    cache_enabled: true
 ```
 
 ## Template Comparison
 
-### Analysis Level Comparison
-
-| Template | PHPStan Level | Rationale |
-|----------|---------------|-----------|
-| Extension | 8 | Extensions should meet high quality standards |
-| Site Package | 6 | Balanced approach for client projects |
-| Distribution | 5 | More lenient for complex, legacy distributions |
-| Default | 6 | Good starting point for most projects |
-
-### Performance Settings Comparison
-
-| Template | Parallel | Max Processes | Memory | Rationale |
-|----------|----------|---------------|--------|-----------|
-| Extension | No | 1 | 512M | Smaller projects, easier debugging |
-| Site Package | Yes | 4 | 1G | Moderate parallelism for typical projects |
-| Distribution | Yes | 8 | 2G | High performance for large projects |
-| Default | Yes | 4 | 1G | Balanced settings |
-
-### Path Configuration Comparison
-
-| Template | Scan Paths | Exclude Paths |
-|----------|------------|---------------|
-| Extension | Classes/, Configuration/, Tests/ | vendor/, .build/ |
-| Site Package | packages/, config/ | var/, vendor/, public/, node_modules/ |
-| Distribution | packages/, config/system/, config/sites/ | var/, vendor/, public/, node_modules/, .build/ |
-| Default | packages/, config/system/ | var/, vendor/, node_modules/ |
+| Template | PHPStan Level | PHPStan Memory | Scan Paths | Exclude Paths |
+|----------|---------------|----------------|------------|---------------|
+| Default | 6 | 1G | packages/, config/system/ | var/, vendor/, node_modules/ |
+| Extension | 8 | 512M | Classes/, Configuration/, Tests/ | var/, vendor/, .build/ |
+| Site Package | 6 | 1G | packages/, config/ | var/, vendor/, public/, node_modules/ |
+| Distribution | 5 | 2G | packages/, config/system/, config/sites/ | var/, vendor/, public/, node_modules/, .build/ |
 
 ## Advanced Template Usage
 
-### Environment-Aware Templates
+### Environment Variables
 
-Create templates that adapt to different environments:
+`config:init` writes fixed values; the generated file contains no placeholders. To use environment variables, edit `.quality-tools.yaml` and add placeholders. They are resolved each time the configuration is loaded:
 
 ```yaml
 quality-tools:
   project:
     name: "${PROJECT_NAME:-template-project}"
-    php_version: "${PHP_VERSION:-8.3}"
 
   tools:
     phpstan:
       level: "${PHPSTAN_LEVEL:-6}"
       memory_limit: "${PHPSTAN_MEMORY:-1G}"
-
-  performance:
-    parallel: "${ENABLE_PARALLEL:-true}"
-    max_processes: "${MAX_PROCESSES:-4}"
 ```
 
-**Usage:**
 ```bash
-# Development environment
-export PHPSTAN_LEVEL="5"
-export PHPSTAN_MEMORY="512M"
-export ENABLE_PARALLEL="false"
+# Development
+PHPSTAN_LEVEL=5 PHPSTAN_MEMORY=512M vendor/bin/qt lint:phpstan
 
-vendor/bin/qt config:init --template=typo3-extension
-
-# CI environment
-export PHPSTAN_LEVEL="8"
-export PHPSTAN_MEMORY="2G"
-export MAX_PROCESSES="8"
-
-vendor/bin/qt config:init --template=typo3-extension
+# CI
+PHPSTAN_LEVEL=8 PHPSTAN_MEMORY=2G vendor/bin/qt lint:phpstan
 ```
+
+Only allowlisted variable names are read, see [Allowed Variables](environment-variables.md#allowed-variables). A placeholder with a name that is not on the list silently resolves to its default value.
 
 ### Custom Path Templates
 
-Adapt templates for non-standard project structures:
+For non-standard project structures, initialize a template and replace the paths:
 
-```bash
-# Initialize template
-vendor/bin/qt config:init --template=typo3-site-package
-
-# Customize paths in .quality-tools.yaml
-```
-
-Edit the scan paths for your structure:
 ```yaml
 quality-tools:
   paths:
     scan:
       - "src/"           # Custom source directory
       - "lib/"           # Custom library directory
-      - "config/"        # Standard config
+      - "config/"
     exclude:
       - "var/"
       - "vendor/"
@@ -482,59 +447,27 @@ quality-tools:
       - "third-party/"   # Exclude third-party code
 ```
 
-## Best Practices
+## Recommended Workflow
 
-### Choosing the Right Template
-
-1. **TYPO3 Extension** - When developing extensions for public release
-   - Higher quality standards
-   - Extension-specific paths
-   - Better for smaller codebases
-
-2. **Site Package** - For client projects with custom site packages
-   - Balanced quality standards
-   - Client project structure
-   - Moderate performance settings
-
-3. **Distribution** - For large, complex TYPO3 installations
-   - Multiple sites and configurations
-   - High performance requirements
-   - More lenient quality standards
-
-4. **Default** - When unsure or for general projects
-   - Good starting point
-   - Easy to customize
-   - Balanced settings
-
-### Template Workflow
-
-1. **Choose appropriate template** based on project type
-2. **Initialize configuration** with template
-3. **Validate configuration** to ensure it's correct
-4. **Test tools** to verify they work as expected
-5. **Customize as needed** for your specific requirements
-6. **Document changes** for team members
+1. Choose a template based on the project type
+2. Initialize the configuration with the template
+3. Validate the configuration
+4. Run the tools to check the result
+5. Adjust the configuration as needed
 
 ```bash
-# Complete workflow
 vendor/bin/qt config:init --template=typo3-site-package
 vendor/bin/qt config:validate
-vendor/bin/qt lint:phpstan  # Test the configuration
+vendor/bin/qt lint:phpstan
 # Edit .quality-tools.yaml as needed
-vendor/bin/qt config:validate  # Validate changes
+vendor/bin/qt config:validate
 ```
 
 ### Team Consistency
 
-Use templates to ensure team consistency:
+Commit `.quality-tools.yaml` to version control, and note the template and the changes in the project README:
 
-1. **Standardize on templates** across similar projects
-2. **Document template choice** in project README
-3. **Customize templates** for organization standards
-4. **Version control** the final configuration
-
-**Project README example:**
-```markdown
+````markdown
 ## Quality Tools
 
 This project uses the TYPO3 site package template:
@@ -544,57 +477,25 @@ vendor/bin/qt config:init --template=typo3-site-package
 ```
 
 Customizations made:
-- PHPStan level raised to 7 for higher code quality
-- Added custom scan path for legacy integration
-```
+- PHPStan level raised to 7
+- Added a scan path for legacy integration
+````
 
 ## Troubleshooting Templates
 
-### Common Issues
-
-1. **Wrong template for project type**
+1. **Wrong template for the project type**
    ```bash
-   # Solution: Re-initialize with correct template
    vendor/bin/qt config:init --template=typo3-extension --force
    ```
 
-2. **Template doesn't match project structure**
+2. **Template does not match the project structure**
+   Edit `paths.scan` and `paths.exclude` in `.quality-tools.yaml`.
+
+3. **Validate and inspect the configuration**
    ```bash
-   # Solution: Customize paths after initialization
-   nano .quality-tools.yaml
-   # Edit paths.scan and paths.exclude sections
+   vendor/bin/qt config:validate
+   vendor/bin/qt config:show
+   vendor/bin/qt lint:phpstan
+   vendor/bin/qt lint:rector
+   vendor/bin/qt lint:php-cs-fixer
    ```
-
-3. **Performance issues with template settings**
-   ```bash
-   # For smaller projects: reduce parallelism
-   # For larger projects: increase memory and processes
-   ```
-
-### Validation After Template Use
-
-Always validate your configuration after initialization:
-
-```bash
-# Validate configuration
-vendor/bin/qt config:validate
-
-# Show resolved configuration
-vendor/bin/qt config:show
-
-# Test each tool
-vendor/bin/qt lint:phpstan
-vendor/bin/qt lint:rector
-vendor/bin/qt lint:php-cs-fixer
-```
-
-## Future Template Development
-
-The template system is designed to be extensible. Future versions may include:
-
-- **Organization-specific templates** - Custom templates for specific organizations
-- **Version-specific templates** - Templates for different TYPO3 versions
-- **Framework integration templates** - Templates for specific frameworks or tools
-- **Template repository** - Community-contributed templates
-
-Templates provide a powerful way to get started quickly while maintaining flexibility for customization. Choose the template that best matches your project type and customize as needed for your specific requirements.

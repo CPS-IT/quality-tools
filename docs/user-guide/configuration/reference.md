@@ -1,30 +1,41 @@
 # Configuration Reference
 
-This document provides a complete reference for all configuration options available in the unified YAML configuration system.
+This document lists the options of the YAML configuration files, their defaults and their effect.
 
 ## Configuration File Locations
 
-The configuration loader searches for configuration files in the following order:
+qt reads the following files, if they exist. Every existing file is read; they are not alternatives.
 
-1. `.quality-tools.yaml` (preferred)
-2. `quality-tools.yaml` (alternative)
-3. `quality-tools.yml` (alternative)
-
-## Configuration Hierarchy
-
-Configuration sources are applied in the following order (highest to lowest priority):
-
-1. **Command Line Arguments** - Highest priority
-2. **Project Root Configuration** - `quality-tools.yaml` in project root
-3. **Config Directory Configuration** - `quality-tools.yaml` in `config/` directory
-4. **Tool-Specific Project Configuration** - Tool config files in the project root
-5. **Tool-Specific Config Directory** - Tool config files in `config/` directory
-6. **Global User Configuration** - `~/.quality-tools.yaml` in user's home directory
-7. **Package Defaults** - Lowest priority
+| Location                 | File names                                                                            |
+|--------------------------|---------------------------------------------------------------------------------------|
+| Home directory           | `~/.quality-tools.yaml`                                                               |
+| `config/` of the project | `config/quality-tools.yaml`, `config/.quality-tools.yaml`, `config/quality-tools.yml` |
+| Project root             | `quality-tools.yaml`, `.quality-tools.yaml`, `quality-tools.yml`                      |
 
 `quality-tools.yaml` files in package directories (e.g. `packages/*/quality-tools.yaml`) are not read.
 
-This hierarchical system allows for flexible configuration management while maintaining clear precedence rules. Higher priority sources override lower priority sources for the same configuration options.
+## Configuration Hierarchy
+
+The sources are merged in this order; a later source overrides an earlier one:
+
+1. **Package defaults**
+2. **Global user configuration** - `~/.quality-tools.yaml`
+3. **Config directory** - `config/quality-tools.yaml`, then `config/.quality-tools.yaml`, then `config/quality-tools.yml`
+4. **Project root** - `quality-tools.yaml`, then `.quality-tools.yaml`, then `quality-tools.yml`
+5. **Command line options** - `--config`, `--path`, and `--level` / `--memory-limit` of `lint:phpstan`
+
+If several files exist in the same directory, the last one in the list wins.
+
+Merge rules:
+
+- Single values (strings, numbers, booleans) are replaced by the later source.
+- Sections (`project`, `paths`, `tools`, `tools.<tool>`, `output`, `performance`) are merged key by key.
+- Lists are combined across files and duplicates are removed. For `paths.scan` and `paths.exclude` see the next sections.
+- Relative paths are resolved against the project root, regardless of which file sets them.
+
+Each file is validated against the JSON schema. An invalid file is skipped if other configuration files exist (`qt config:show -v` lists it under "Some configuration files could not be loaded"); if it is the only file, the command stops with an error.
+
+Tool configuration files such as `rector.php` or `phpstan.neon` are not merged into this configuration. They only replace the configuration shipped with this package for that tool, see [Tool Configuration Files](#tool-configuration-files).
 
 ## Complete Configuration Schema
 
@@ -32,9 +43,9 @@ This hierarchical system allows for flexible configuration management while main
 quality-tools:
   # Project Information
   project:
-    name: string                    # Project name (optional)
+    name: string                    # Project name (informational)
     php_version: string             # PHP version (e.g., "8.3")
-    typo3_version: string           # TYPO3 version (e.g., "13.4")
+    typo3_version: string           # TYPO3 version (e.g., "14.0", informational)
 
   # Path Configuration
   paths:
@@ -46,94 +57,76 @@ quality-tools:
   # Tool Configuration
   tools:
     rector:
-      enabled: boolean              # Enable/disable Rector
-      level: string                 # Rector level: "typo3-13" or "typo3-14" (default: "typo3-13")
+      enabled: boolean              # Currently has no effect
+      level: string                 # "typo3-11" to "typo3-14" (default: "typo3-14")
       config_file: string           # Custom configuration file path
       php_version: string           # Override project PHP version
-      dry_run: boolean              # Always run in dry-run mode
+      dry_run: boolean              # Currently has no effect
       paths:                        # Tool-specific path overrides
         scan:                       # Replaces the global scan paths for this tool
-          - string                  # Path patterns specific to this tool
+          - string
         exclude:                    # Added to paths.exclude for this tool
-          - string                  # Exclusion patterns specific to this tool
+          - string
 
     fractor:
-      enabled: boolean              # Enable/disable Fractor
-      level: string                 # Rule set: typo3-13 or typo3-14
+      enabled: boolean              # Currently has no effect
+      level: string                 # "typo3-13" or "typo3-14" (default: "typo3-14")
       config_file: string           # Custom configuration file path
-      indentation: integer          # Indentation spaces (1-8)
-      skip_files:                   # Files to skip
-        - string                    # File pattern
-      paths:                        # Tool-specific path overrides
-        scan:                       # Replaces the global scan paths for this tool
-          - string                  # Path patterns specific to this tool
-        exclude:                    # Added to paths.exclude for this tool
-          - string                  # Exclusion patterns specific to this tool
+      indentation: integer          # Currently has no effect
+      paths:                        # Tool-specific path overrides (scan, exclude)
 
     phpstan:
-      enabled: boolean              # Enable/disable PHPStan
+      enabled: boolean              # Currently has no effect
       level: integer                # Analysis level (0-9)
       config_file: string           # Custom configuration file path
       memory_limit: string          # Memory limit (e.g., "1G", "512M")
-      paths:                        # Tool-specific path overrides
-        scan:                       # Replaces the global scan paths for this tool
-          - string                  # Path patterns specific to this tool
-        exclude:                    # Added to paths.exclude for this tool
-          - string                  # Exclusion patterns specific to this tool
+      paths:                        # Tool-specific path overrides (scan, exclude)
 
     php-cs-fixer:
-      enabled: boolean              # Enable/disable PHP CS Fixer
-      preset: string                # Preset: "typo3", "psr12", "symfony"
+      enabled: boolean              # Currently has no effect
+      preset: string                # Currently has no effect
       config_file: string           # Custom configuration file path
-      cache: boolean                # Enable caching
-      paths:                        # Tool-specific path overrides
-        scan:                       # Replaces the global scan paths for this tool
-          - string                  # Path patterns specific to this tool
-        exclude:                    # Added to paths.exclude for this tool
-          - string                  # Exclusion patterns specific to this tool
+      cache: boolean                # Currently has no effect
+      paths:                        # Tool-specific path overrides (scan, exclude)
 
     typoscript-lint:
-      enabled: boolean              # Enable/disable TypoScript Lint
+      enabled: boolean              # Currently has no effect
       config_file: string           # Custom configuration file path
-      indentation: integer          # Indentation spaces (1-8)
-      ignore_patterns:              # Patterns to ignore
-        - string                    # Pattern
-      paths:                        # Tool-specific path overrides
-        scan:                       # Replaces the global scan paths for this tool
-          - string                  # Path patterns specific to this tool
-        exclude:                    # Added to paths.exclude for this tool
-          - string                  # Exclusion patterns specific to this tool
+      indentation: integer          # Currently has no effect
+      paths:                        # Tool-specific path overrides (scan, exclude)
 
     composer-normalize:
-      enabled: boolean              # Enable/disable Composer Normalize
-      paths:                        # Tool-specific path overrides
+      enabled: boolean              # Currently has no effect
+      paths:
         scan:                       # Directories searched for composer.json files
-          - string                  # Replaces the global scan paths for this tool
+          - string
+        exclude:                    # Currently has no effect
+          - string
 
-  # Output Configuration
+  # Output Configuration (currently has no effect)
   output:
-    verbosity: string               # "quiet", "normal", "verbose", "debug"
-    colors: boolean                 # Enable colored output
-    progress: boolean               # Show progress indicators
+    verbosity: string               # "quiet", "normal", "verbose", "very-verbose", "debug"
+    colors: boolean
+    progress: boolean
 
-  # Performance Configuration
+  # Performance Configuration (currently has no effect)
   performance:
-    parallel: boolean               # Enable parallel processing
-    max_processes: integer          # Maximum processes (1-16)
-    cache_enabled: boolean          # Enable caching
+    parallel: boolean
+    max_processes: integer          # 1-16
+    cache_enabled: boolean
 ```
+
+The schema does not allow other keys. A file with an unknown key fails validation.
 
 ## Configuration Sections
 
 ### Project Section
 
-The `project` section defines basic project information that affects tool behavior.
-
-| Option          | Type   | Default | Description                               |
-|-----------------|--------|---------|-------------------------------------------|
-| `name`          | string | null    | Project name for identification           |
-| `php_version`   | string | "8.3"   | Target PHP version (affects Rector rules) |
-| `typo3_version` | string | "13.4"  | Target TYPO3 version (affects tool rules) |
+| Option          | Type   | Default | Description                                                                                       |
+|-----------------|--------|---------|---------------------------------------------------------------------------------------------------|
+| `name`          | string | not set | Project name. Informational, shown by `config:validate`.                                         |
+| `php_version`   | string | "8.3"   | Target PHP version of the shipped Rector configurations. Overridden by `tools.rector.php_version`. |
+| `typo3_version` | string | "14.0"  | Informational, shown by `config:validate`. Currently has no effect on the tools; the rule set is selected by `tools.rector.level` and `tools.fractor.level`. Allowed: 12.x, 13.x, 14.x. |
 
 **Example:**
 ```yaml
@@ -141,7 +134,6 @@ quality-tools:
   project:
     name: "my-typo3-extension"
     php_version: "8.3"
-    typo3_version: "13.4"
 ```
 
 ### Paths Section
@@ -150,10 +142,10 @@ The `paths` section defines which directories to scan and exclude during analysi
 
 #### Basic Path Configuration
 
-| Option    | Type  | Default                                                                                              | Description                                                                        |
-|-----------|-------|------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------|
-| `scan`    | array | ["packages/", "config/system/"]                                                                      | Directories and patterns to analyze (supports glob patterns)                       |
-| `exclude` | array | ["var/", "vendor/", "public/", "_assets/", "fileadmin/", "typo3/", "Tests/", "tests/", "typo3conf/"] | Directories and patterns to exclude (supports glob patterns)                       |
+| Option    | Type  | Default                                                                                              | Description                                                  |
+|-----------|-------|------------------------------------------------------------------------------------------------------|--------------------------------------------------------------|
+| `scan`    | array | ["packages/", "config/system/"]                                                                      | Directories and patterns to analyze (supports glob patterns) |
+| `exclude` | array | ["var/", "vendor/", "public/", "_assets/", "fileadmin/", "typo3/", "Tests/", "tests/", "typo3conf/"] | Directories and patterns to exclude (supports glob patterns) |
 
 #### How Scan Paths Are Resolved
 
@@ -189,7 +181,7 @@ The `paths` section defines which directories to scan and exclude during analysi
   one directory below `src/`. To scan a directory recursively, use the
   directory entry (`src/`).
 - `paths.exclude` is combined with the default exclude paths, it does not
-  replace them.
+  replace them. The default exclude paths cannot be removed by configuration.
 
 **Example:** analyse only two extensions instead of `packages/` and `config/system/`:
 
@@ -205,11 +197,13 @@ Use `vendor/bin/qt config:show` to see the resulting scan paths.
 
 #### Path Patterns
 
-**Default Scan Paths for Different Project Types:**
+**Scan Paths Written by `qt config:init`:**
 
-- **TYPO3 Extension**: `["Classes/", "Configuration/", "Tests/"]`
-- **Site Package**: `["packages/", "config/"]`
-- **Distribution**: `["packages/", "config/system/", "config/sites/"]`
+These are the values of the templates, not defaults:
+
+- `--template=typo3-extension`: `["Classes/", "Configuration/", "Tests/"]`
+- `--template=typo3-site-package`: `["packages/", "config/"]`
+- `--template=typo3-distribution`: `["packages/", "config/system/", "config/sites/"]`
 
 **Path Pattern Types:**
 
@@ -230,14 +224,15 @@ Use `vendor/bin/qt config:show` to see the resulting scan paths.
   those, use a pattern such as `packages/*/Tests/`.
 - Entries with `*`, `?` or `[` are fnmatch patterns; other entries are skipped
   if they do not exist.
-- `paths.exclude` and `tools.<tool>.paths.exclude` are combined for that tool.
+- `paths.exclude` is combined with the default exclude paths, and
+  `tools.<tool>.paths.exclude` is added for that tool.
 - An entry that contains a scan path is ignored for that run, so the default
   `vendor/` does not remove an explicitly scanned `vendor/cpsit/*`.
 - qt hands the exclusions to each tool: Rector, Fractor and PHP CS Fixer get them
   through the environment variable `QT_EXCLUDE_PATHS` (read by the shipped
   configurations), PHPStan through `excludePaths` in a temporary configuration,
   and for TypoScript Lint the scan paths are split around the excluded
-  directories.
+  directories. Composer Normalize does not use exclude paths.
 - Custom Rector, Fractor or PHP CS Fixer configurations of a project only apply
   the exclusions if they read them, e.g. in a Rector configuration:
 
@@ -265,9 +260,7 @@ quality-tools:
       - "packages/"
       - "config/system/"
     exclude:
-      - "var/"
-      - "vendor/"
-      - "public/"
+      - "packages/legacy/"
 ```
 
 **Example with Glob Patterns:**
@@ -281,8 +274,6 @@ quality-tools:
       - "vendor/cpsit/*/Classes"          # Classes/ of the CPSIT vendor packages
       - "custom-extensions/*/Classes/"    # Custom extension location
     exclude:
-      - "var/"                            # Cache and temporary files
-      - "vendor/"                         # Most vendor packages
       - "packages/legacy/*"               # Exclude legacy packages
       - "vendor/cpsit/*/Tests"            # Exclude tests of the CPSIT packages
 ```
@@ -294,9 +285,6 @@ quality-tools:
     scan:
       - "packages/"
       - "config/system/"
-    exclude:
-      - "var/"
-      - "vendor/"
 
   tools:
     rector:
@@ -338,27 +326,45 @@ global scan paths for that tool instead of adding to them.
 
 ### Tools Section
 
-Each tool can be individually configured with its specific options.
+Each tool can be configured individually. `tools.<tool>.enabled` is accepted for every tool but currently has no effect: the `lint:` and `fix:` commands run the tool regardless of its value.
+
+#### Tool Configuration Files
+
+For each tool, qt uses the first of these configurations:
+
+1. The `--config` option of the command
+2. `tools.<tool>.config_file`
+3. An auto-discovered file in the project root or `config/`: `rector.php`, `fractor.php`,
+   `phpstan.neon`, `phpstan.neon.dist` (project root only), `.php-cs-fixer.dist.php`,
+   `.php-cs-fixer.php`, `typoscript-lint.yml`, `typoscript-lint.yaml`
+4. The configuration shipped with this package (for Rector and Fractor selected by `level`)
+
+`config_file`:
+
+- is read from the project-root and `config/` configuration files only, not from `~/.quality-tools.yaml`
+- is relative to the project root
+- is ignored if the file does not exist
+
+A project's tool configuration file replaces only the shipped tool configuration. qt still passes the scan paths, the exclude paths and, for PHPStan, `level` and `memory_limit` to the tool. `level` of Rector and Fractor and `php_version` only affect the shipped configurations.
 
 #### Rector Configuration
 
-| Option        | Type    | Default             | Description                                           |
-|---------------|---------|---------------------|-------------------------------------------------------|
-| `enabled`     | boolean | true                | Enable/disable Rector                                 |
-| `level`       | string  | "typo3-13"          | TYPO3 version target: `"typo3-13"` or `"typo3-14"`.  Selects `config/rector-typo3-{level}.php`. |
-| `php_version` | string  | project.php_version | Override PHP version for rules                        |
-| `dry_run`     | boolean | false               | Always run in dry-run mode                            |
-| `paths`       | object  | {}                  | Tool-specific path overrides                          |
+| Option        | Type    | Default             | Description                                                                                                                                       |
+|---------------|---------|---------------------|---------------------------------------------------------------------------------------------------------------------------------------------------|
+| `enabled`     | boolean | true                | Currently has no effect.                                                                                                                          |
+| `level`       | string  | "typo3-14"          | Shipped rule set. `"typo3-13"` and `"typo3-14"` select `config/rector-typo3-{level}.php`. `"typo3-11"` and `"typo3-12"` are accepted, but use the same rules as `"typo3-14"`. |
+| `config_file` | string  | not set             | Custom configuration file, see [Tool Configuration Files](#tool-configuration-files)                                                             |
+| `php_version` | string  | project.php_version | PHP version for the shipped Rector configurations                                                                                                 |
+| `dry_run`     | boolean | false               | Currently has no effect. Use `lint:rector` for a dry run.                                                                                         |
+| `paths`       | object  | {}                  | Tool-specific path overrides                                                                                                                      |
 
 **Example:**
 ```yaml
 quality-tools:
   tools:
     rector:
-      enabled: true
       level: "typo3-13"
       php_version: "8.4"
-      dry_run: false
       paths:
         scan:
           - "packages/"
@@ -369,21 +375,20 @@ quality-tools:
 
 #### Fractor Configuration
 
-| Option        | Type    | Default | Description                            |
-|---------------|---------|---------|----------------------------------------|
-| `enabled`     | boolean | true    | Enable/disable Fractor                 |
-| `level`       | string  | typo3-14 | Rule set: `typo3-13` or `typo3-14`    |
-| `indentation` | integer | 2       | Number of spaces for indentation (1-8) |
-| `paths`       | object  | {}      | Tool-specific path overrides           |
+| Option        | Type    | Default    | Description                                                                          |
+|---------------|---------|------------|--------------------------------------------------------------------------------------|
+| `enabled`     | boolean | true       | Currently has no effect.                                                             |
+| `level`       | string  | "typo3-14" | Rule set: `typo3-13` or `typo3-14`                                                   |
+| `config_file` | string  | not set    | Custom configuration file, see [Tool Configuration Files](#tool-configuration-files) |
+| `indentation` | integer | 2          | Currently has no effect. Allowed: 2-8.                                               |
+| `paths`       | object  | {}         | Tool-specific path overrides                                                         |
 
 **Example:**
 ```yaml
 quality-tools:
   tools:
     fractor:
-      enabled: true
       level: "typo3-14"
-      indentation: 2
       paths:
         scan:
           - "config/sites/*/setup.typoscript"  # Include site TypoScript
@@ -398,25 +403,25 @@ precedence.
 
 #### PHPStan Configuration
 
-| Option         | Type    | Default    | Description                                       |
-|----------------|---------|------------|---------------------------------------------------|
-| `enabled`      | boolean | true       | Enable/disable PHPStan                            |
-| `level`        | integer | not set    | Analysis level (0-9, higher = stricter)           |
-| `memory_limit` | string  | not set    | Memory limit (e.g., "512M", "2G")                 |
-| `paths`        | object  | {}         | Tool-specific path overrides                      |
+| Option         | Type    | Default    | Description                                                                          |
+|----------------|---------|------------|--------------------------------------------------------------------------------------|
+| `enabled`      | boolean | true       | Currently has no effect.                                                             |
+| `level`        | integer | not set    | Analysis level (0-9, higher = stricter)                                              |
+| `config_file`  | string  | not set    | Custom configuration file, see [Tool Configuration Files](#tool-configuration-files) |
+| `memory_limit` | string  | not set    | Memory limit (e.g., "512M", "2G")                                                    |
+| `paths`        | object  | {}         | Tool-specific path overrides                                                         |
 
-`level` and `memory_limit` are passed to PHPStan as `--level` and `--memory-limit`.
-The command line options of `qt lint:phpstan` take precedence. If `level` is not
-set, the level of the PHPStan configuration applies (6 in the shipped
-`config/phpstan.neon`). If `memory_limit` is not set, qt calculates a limit from
-the size of the scanned paths.
+`level` and `memory_limit` are passed to PHPStan as `--level` and `--memory-limit`,
+also when the project has its own `phpstan.neon`. The command line options of
+`qt lint:phpstan` take precedence. If `level` is not set, the level of the PHPStan
+configuration applies (6 in the shipped `config/phpstan.neon`). If `memory_limit`
+is not set, qt calculates a limit from the size of the scanned paths.
 
 **Example:**
 ```yaml
 quality-tools:
   tools:
     phpstan:
-      enabled: true
       level: 8
       memory_limit: "2G"
       paths:
@@ -429,21 +434,19 @@ quality-tools:
 
 #### PHP CS Fixer Configuration
 
-| Option    | Type    | Default | Description                               |
-|-----------|---------|---------|-------------------------------------------|
-| `enabled` | boolean | true    | Enable/disable PHP CS Fixer               |
-| `preset`  | string  | "typo3" | Code style preset (typo3, psr12, symfony) |
-| `cache`   | boolean | true    | Enable result caching                     |
-| `paths`   | object  | {}      | Tool-specific path overrides              |
+| Option        | Type    | Default | Description                                                                          |
+|---------------|---------|---------|--------------------------------------------------------------------------------------|
+| `enabled`     | boolean | true    | Currently has no effect.                                                             |
+| `preset`      | string  | "typo3" | Currently has no effect. Allowed: typo3, psr12, symfony.                             |
+| `config_file` | string  | not set | Custom configuration file, see [Tool Configuration Files](#tool-configuration-files) |
+| `cache`       | boolean | true    | Currently has no effect.                                                             |
+| `paths`       | object  | {}      | Tool-specific path overrides                                                         |
 
 **Example:**
 ```yaml
 quality-tools:
   tools:
     php-cs-fixer:
-      enabled: true
-      preset: "typo3"
-      cache: true
       paths:
         scan:
           - "packages/"
@@ -454,33 +457,31 @@ quality-tools:
 
 #### TypoScript Lint Configuration
 
-| Option        | Type    | Default | Description                            |
-|---------------|---------|---------|----------------------------------------|
-| `enabled`     | boolean | true    | Enable/disable TypoScript Lint         |
-| `indentation` | integer | 2       | Number of spaces for indentation (1-8) |
-| `paths`       | object  | {}      | Tool-specific path overrides           |
+| Option        | Type    | Default | Description                                                                          |
+|---------------|---------|---------|--------------------------------------------------------------------------------------|
+| `enabled`     | boolean | true    | Currently has no effect.                                                             |
+| `config_file` | string  | not set | Custom configuration file, see [Tool Configuration Files](#tool-configuration-files) |
+| `indentation` | integer | 2       | Currently has no effect. Allowed: 2-8.                                               |
+| `paths`       | object  | {}      | Tool-specific path overrides                                                         |
 
 **Example:**
 ```yaml
 quality-tools:
   tools:
     typoscript-lint:
-      enabled: true
-      indentation: 2
       paths:
         scan:
           - "config/sites/*/*.typoscript"     # Include all site configs
         exclude:
-          - "*.backup"                        # Exclude backup files
           - "packages/legacy/*"               # Exclude legacy packages
 ```
 
 #### Composer Normalize Configuration
 
-| Option    | Type    | Default | Description                           |
-|-----------|---------|---------|---------------------------------------|
-| `enabled` | boolean | true    | Enable/disable Composer Normalize     |
-| `paths`   | object  | {}      | Tool-specific path overrides          |
+| Option    | Type    | Default | Description                                                                 |
+|-----------|---------|---------|-----------------------------------------------------------------------------|
+| `enabled` | boolean | true    | Currently has no effect.                                                    |
+| `paths`   | object  | {}      | `paths.scan`: directories searched for `composer.json` files. `paths.exclude`: currently has no effect. |
 
 `lint:composer` and `fix:composer` check these files:
 
@@ -507,45 +508,27 @@ quality-tools:
 
 ### Output Section
 
-Control the output behavior of all tools.
+The schema accepts these options, but they currently have no effect.
 
-| Option      | Type    | Default  | Description                                      |
-|-------------|---------|----------|--------------------------------------------------|
-| `verbosity` | string  | "normal" | Output verbosity (quiet, normal, verbose, debug) |
-| `colors`    | boolean | true     | Enable colored output                            |
-| `progress`  | boolean | true     | Show progress indicators                         |
-
-**Example:**
-```yaml
-quality-tools:
-  output:
-    verbosity: "verbose"
-    colors: true
-    progress: true
-```
+| Option      | Type    | Default  | Description                                                                         |
+|-------------|---------|----------|-------------------------------------------------------------------------------------|
+| `verbosity` | string  | "normal" | Currently has no effect. Allowed: quiet, normal, verbose, very-verbose, debug. Use `-v` / `-q`. |
+| `colors`    | boolean | true     | Currently has no effect. Use `--ansi` / `--no-ansi`.                                |
+| `progress`  | boolean | true     | Currently has no effect.                                                            |
 
 ### Performance Section
 
-Configure performance-related settings.
+The schema accepts these options, but they currently have no effect.
 
-| Option          | Type    | Default | Description                       |
-|-----------------|---------|---------|-----------------------------------|
-| `parallel`      | boolean | true    | Enable parallel processing        |
-| `max_processes` | integer | 4       | Maximum parallel processes (1-16) |
-| `cache_enabled` | boolean | true    | Enable result caching             |
-
-**Example:**
-```yaml
-quality-tools:
-  performance:
-    parallel: true
-    max_processes: 8
-    cache_enabled: true
-```
+| Option          | Type    | Default | Description                              |
+|-----------------|---------|---------|------------------------------------------|
+| `parallel`      | boolean | true    | Currently has no effect.                 |
+| `max_processes` | integer | 4       | Currently has no effect. Allowed: 1-16. |
+| `cache_enabled` | boolean | true    | Currently has no effect.                 |
 
 ## Environment Variables
 
-All configuration values support environment variable interpolation using the `${VAR:-default}` syntax:
+Values in the configuration files can contain placeholders for environment variables:
 
 ```yaml
 quality-tools:
@@ -555,43 +538,49 @@ quality-tools:
 
   tools:
     phpstan:
-      level: "${PHPSTAN_LEVEL:-6}"
+      level: ${PHPSTAN_LEVEL:-6}
       memory_limit: "${PHPSTAN_MEMORY:-1G}"
 ```
 
 ### Environment Variable Syntax
 
-- `${VAR}` - Required variable (fails if not set)
-- `${VAR:-default}` - Optional variable with default value
-- `${VAR:default}` - Alternative syntax (same as above)
+- `${VAR}` - replaced by the value of `VAR`; an empty string if `VAR` is not set
+- `${VAR:-default}` - replaced by the value of `VAR`, or by `default` if `VAR` is not set
+- `${VAR:default}` - same as `${VAR:-default}`
 
-### Type Safety
+Only the variables listed in [Allowed Variables](environment-variables.md#allowed-variables) can be used.
 
-Environment variables are automatically converted to the correct type:
+### Types
 
-- Strings remain as strings
-- Integers are converted from string to int
-- Booleans do accept: "true"/"false," "1"/"0," "yes"/"no"
+The placeholders are replaced as text before the YAML is parsed. The type of the
+value is the type YAML gives the resulting text:
+
+- Leave placeholders for numbers and booleans unquoted, e.g. `level: ${PHPSTAN_LEVEL:-6}`.
+- Use `true` / `false` for booleans; `yes` / `no` are strings and fail validation.
+- An empty value (unset `${VAR}` without default) fails validation for most options.
 
 ## Validation
 
-All configuration files are validated against a JSON Schema. Common validation errors include:
+All configuration files are validated against the JSON schema `config/schema/quality-tools.json`. Common validation errors include:
 
-- **Invalid tool names**: Only recognized tools are allowed
-- **Invalid option values**: Enum values must match exactly
-- **Type mismatches**: Numbers must be numbers, booleans must be booleans
-- **Range violations**: Values must be within allowed ranges
-- **Pattern violations**: Strings must match required patterns
+- **Unknown keys**: only the keys listed above are allowed
+- **Invalid option values**: enum values must match exactly
+- **Type mismatches**: numbers must be numbers, booleans must be booleans
+- **Range violations**: values must be within allowed ranges
+- **Pattern violations**: strings must match required patterns (e.g. `memory_limit`, `php_version`)
 
-Use `qt config:validate` to check your configuration for errors.
+Use `qt config:validate` to check your configuration. It runs only if a configuration
+file exists in the project root, and it does not report invalid files in `config/` or
+`~/.quality-tools.yaml` that were skipped; `qt config:show -v` lists those.
 
 ## Complete Examples
 
 ### Minimal Configuration
 ```yaml
 quality-tools:
-  project:
-    name: "my-project"
+  paths:
+    scan:
+      - "packages/"
 ```
 
 ### TYPO3 Extension Configuration
@@ -600,7 +589,6 @@ quality-tools:
   project:
     name: "my-extension"
     php_version: "8.3"
-    typo3_version: "13.4"
 
   paths:
     scan:
@@ -608,16 +596,12 @@ quality-tools:
       - "Configuration/"
       - "Tests/"
     exclude:
-      - "vendor/"
       - ".build/"
 
   tools:
     phpstan:
       level: 8
       memory_limit: "512M"
-
-  performance:
-    parallel: false
 ```
 
 ### Site Package Configuration
@@ -626,7 +610,6 @@ quality-tools:
   project:
     name: "${PROJECT_NAME:-site-package}"
     php_version: "8.3"
-    typo3_version: "13.4"
 
   paths:
     scan:
@@ -637,50 +620,29 @@ quality-tools:
     rector:
       level: "typo3-13"
     fractor:
-      indentation: 2
+      level: "typo3-13"
     phpstan:
       level: 6
       memory_limit: "${PHPSTAN_MEMORY:-1G}"
-
-  performance:
-    parallel: true
-    max_processes: 4
 ```
 
 ### Development Environment Configuration
 ```yaml
 quality-tools:
-  project:
-    name: "dev-environment"
-
   tools:
-    rector:
-      dry_run: true  # Always dry-run in development
     phpstan:
-      level: 5       # Lower level for faster development
-
-  output:
-    verbosity: "verbose"
-    progress: true
-
-  performance:
-    parallel: false  # Easier debugging without parallel processing
+      level: 5       # Lower level during development
 ```
 
 ### CI/CD Configuration
 ```yaml
 quality-tools:
   project:
-    name: "${CI_PROJECT_NAME}"
-    php_version: "${PHP_VERSION}"
+    name: "${PROJECT_NAME:-ci-project}"
+    php_version: "${PHP_VERSION:-8.3}"
 
-  output:
-    verbosity: "normal"
-    colors: false    # No colors in CI logs
-    progress: false  # No progress bars in CI
-
-  performance:
-    parallel: true
-    max_processes: "${CI_MAX_PROCESSES:-8}"
-    cache_enabled: false  # Fresh analysis in CI
+  tools:
+    phpstan:
+      level: ${PHPSTAN_LEVEL:-6}
+      memory_limit: "${PHPSTAN_MEMORY:-2G}"
 ```
