@@ -235,7 +235,9 @@ These are the values of the templates, not defaults:
   through the environment variable `QT_EXCLUDE_PATHS` (read by the shipped
   configurations), PHPStan through `excludePaths` in a temporary configuration,
   and for TypoScript Lint the scan paths are split around the excluded
-  directories. Composer Normalize does not use exclude paths.
+  directories; if nothing is left, `lint:typoscript` ends with a notice and
+  exit code 0. Composer Normalize does not search excluded directories for
+  `composer.json` files.
 - Custom Rector, Fractor or PHP CS Fixer configurations of a project only apply
   the exclusions if they read them, e.g. in a Rector configuration:
 
@@ -496,8 +498,10 @@ quality-tools:
   `./` to include it (this then also searches the whole project).
 - With `--path`: every `composer.json` found recursively below that path.
 
-Directories named `vendor` or `node_modules` and hidden directories are not
-searched. Each file is checked once, even if several paths contain it.
+Directories named `vendor` or `node_modules`, hidden directories and the
+exclude paths of `paths.exclude` and `tools.composer-normalize.paths.exclude`
+are not searched. An unreadable directory is skipped with a warning. Each file
+is checked once, even if several paths contain it.
 
 **Example:**
 ```yaml

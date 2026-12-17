@@ -48,7 +48,12 @@ We will resolve exclude entries once in qt and hand them to each tool in the for
   literally.
 - For TypoScript Lint, the runner splits the scan paths around the excluded directories: a
   directory that contains an excluded path is replaced by its children, minus the excluded ones.
-  Files at such a level are passed only if they match the `filePatterns` of the configuration.
+  Files at such a level are passed only if they match the `filePatterns` of the configuration
+  (the default patterns if the configuration cannot be parsed). If no path is left, the run ends
+  with a notice and exit code 0, since typoscript-lint without path arguments would lint the paths
+  of its configuration.
+- Composer Normalize: the runner does not search excluded directories for `composer.json` files
+  (GL#81).
 - An exclude entry, or a path matched by a glob entry, that contains a scan path (e.g. the default
   `vendor/` or `vendor/*` while `vendor/cpsit/*` is scanned) is dropped for that run, so explicitly
   scanned paths stay analysed.
