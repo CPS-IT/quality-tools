@@ -96,6 +96,7 @@ final readonly class RectorRunner implements ToolRunnerInterface
             $projectRoot,
             $environment,
             $collector,
+            ProcessExecutor::timeoutFor($request->dryRun),
         );
 
         return new ToolRunResult($exitCode);

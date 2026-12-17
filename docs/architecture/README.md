@@ -22,6 +22,7 @@ New ADRs should be created using the template at: `docs/.templates/adr.md`
 | [0006](0006-typo3-aligned-trunk-based-versioning.md) | TYPO3-Aligned Trunk-Based Versioning and Branching Strategy | Accepted | GL#17, Issue 79373 |
 | [0007](0007-apply-exclude-paths-per-tool.md) | Apply Exclude Paths per Tool | Accepted | GL#44 |
 | [0008](0008-scan-path-entry-semantics.md) | Scan Path Entry Semantics: Directories, Globs and Unmatched Patterns | Accepted | GL#52 |
+| [0009](0009-process-timeout-for-analysis-runs-only.md) | Process Timeout for Analysis Runs Only | Accepted | GL#82 |
 
 ## Creating New ADRs
 

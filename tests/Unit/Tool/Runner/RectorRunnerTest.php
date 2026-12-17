@@ -17,6 +17,7 @@ use Cpsit\QualityTools\Utility\MemoryCalculator;
 use Cpsit\QualityTools\Utility\ProjectAnalyzer;
 use Cpsit\QualityTools\Utility\VendorDirectoryDetector;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Process;
@@ -346,6 +347,29 @@ final class RectorRunnerTest extends TestCase
             '["/project/packages/legacy","/project/packages/*/Tests"]',
             $capturedEnv['QT_EXCLUDE_PATHS'] ?? null,
         );
+    }
+
+    /**
+     * @return array<string, array{0: bool, 1: int|null}>
+     */
+    public static function timeoutProvider(): array
+    {
+        return [
+            'lint run' => [true, ProcessExecutor::PROCESS_TIMEOUT_SECONDS],
+            'fix run' => [false, null],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('timeoutProvider')]
+    public function runUsesProcessTimeoutOnlyForDryRun(bool $dryRun, ?int $expectedTimeout): void
+    {
+        $process = $this->createMock(Process::class);
+        $process->method('getExitCode')->willReturn(0);
+        $process->expects(self::once())->method('setTimeout')->with($expectedTimeout);
+        $runner = $this->createRunner(new ProcessExecutor(static fn (): Process => $process));
+
+        $runner->run(new ToolRunRequest('rector', dryRun: $dryRun), new BufferingOutputCollector());
     }
 
     private function createRunner(?ProcessExecutor $executor = null): RectorRunner

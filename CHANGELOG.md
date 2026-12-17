@@ -17,7 +17,7 @@ See [ADR-0006](docs/architecture/0006-typo3-aligned-trunk-based-versioning.md) f
 ## [Unreleased]
 
 ### Fixed
-- Tool processes no longer abort after 60 seconds: `ProcessExecutor` ran every tool with Symfony Process' default timeout, which killed Rector or PHPStan runs on larger projects; the limit is now 5 minutes
+- Tool processes no longer abort after 60 seconds: `ProcessExecutor` ran every tool with Symfony Process' default timeout, which killed Rector or PHPStan runs on larger projects. Lint commands now have a limit of 5 minutes; fix commands have no timeout, so a tool is not stopped while it writes files. A timeout ends with a process error naming the tool instead of an unexpected error (GL#82, ADR-0009)
 - Tool-level `paths.scan` entries are now resolved against the project root like the global scan paths; PHPStan looked for them relative to its temporary config in the system temp directory and failed (GL#46)
 - `lint:phpstan` now passes a single configured path to PHPStan; before, it was only applied when two or more paths were configured (GL#46)
 - The default `config/phpstan.neon` no longer uses paths relative to the vendor directory, which only resolved when vendor was two levels below the project root; the paths are now relative to the directory qt is run from (GL#50)
