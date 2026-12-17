@@ -34,8 +34,6 @@ interface ConfigurationInterface
     public const int DEFAULT_FRACTOR_INDENTATION = 2;
     public const string DEFAULT_FRACTOR_LEVEL = 'typo3-14';
     public const array ALLOWED_FRACTOR_LEVELS = ['typo3-13', 'typo3-14'];
-    public const int DEFAULT_PHPSTAN_LEVEL = 6;
-    public const string DEFAULT_PHPSTAN_MEMORY_LIMIT = '1G';
     public const string DEFAULT_PHP_CS_FIXER_PRESET = 'typo3';
     public const int DEFAULT_TYPOSCRIPT_LINT_INDENTATION = 2;
 
