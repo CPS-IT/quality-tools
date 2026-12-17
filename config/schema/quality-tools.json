@@ -238,16 +238,14 @@
         },
         "level": {
           "type": "integer",
-          "description": "PHPStan analysis level",
+          "description": "PHPStan analysis level. If not set, the level of the PHPStan configuration applies",
           "minimum": 0,
-          "maximum": 9,
-          "default": 6
+          "maximum": 9
         },
         "memory_limit": {
           "type": "string",
-          "description": "Memory limit for PHPStan",
-          "pattern": "^\\d+[MG]?$",
-          "default": "1G"
+          "description": "Memory limit for PHPStan. If not set, qt calculates a limit from the size of the scanned paths",
+          "pattern": "^\\d+[MG]?$"
         },
         "config_file": {
           "type": "string",

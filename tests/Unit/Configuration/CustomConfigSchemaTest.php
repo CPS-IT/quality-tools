@@ -197,6 +197,27 @@ final class CustomConfigSchemaTest extends TestCase
     }
 
     /**
+     * PHPStan level and memory_limit are only passed to PHPStan when set, so the
+     * schema must not declare defaults for them (GL#83).
+     */
+    public function testPhpStanLevelAndMemoryLimitHaveNoSchemaDefault(): void
+    {
+        $schemaPath = __DIR__ . '/../../../config/schema/quality-tools.json';
+        $schemaData = json_decode((string) file_get_contents($schemaPath), true);
+
+        $phpStanProperties = $schemaData['definitions']['phpstan_config']['properties'];
+
+        foreach (['level', 'memory_limit'] as $option) {
+            $this->assertArrayHasKey($option, $phpStanProperties);
+            $this->assertArrayNotHasKey(
+                'default',
+                $phpStanProperties[$option],
+                "Schema should not declare a default for tools.phpstan.{$option}",
+            );
+        }
+    }
+
+    /**
      * Data provider for configurations that include config_file properties.
      */
     public static function configFileSchemaProvider(): array

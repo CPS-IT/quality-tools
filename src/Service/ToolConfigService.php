@@ -81,10 +81,9 @@ final readonly class ToolConfigService
     {
         $config = $this->getToolConfig($data, 'phpstan');
 
+        // No level and memory_limit defaults, see ConfigurationInterface::DEFAULT_CONFIGURATION
         return array_merge([
             'enabled' => true,
-            'level' => 6,
-            'memory_limit' => '1G',
         ], $config);
     }
 

@@ -169,8 +169,6 @@ final class ToolConfigServiceTest extends TestCase
 
         $expected = [
             'enabled' => true,
-            'level' => 6,
-            'memory_limit' => '1G',
         ];
 
         self::assertSame($expected, $result);
