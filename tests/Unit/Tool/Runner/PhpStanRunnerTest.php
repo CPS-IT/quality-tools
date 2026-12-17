@@ -296,7 +296,7 @@ final class PhpStanRunnerTest extends TestCase
 
         self::assertIsString($capturedContent);
         // "paths!" replaces the paths of the included base config instead of merging with them
-        self::assertStringContainsString("    paths!:\n        - /project/packages/a\n        - /project/packages/b\n", $capturedContent);
+        self::assertStringContainsString("    paths!:\n        - '/project/packages/a'\n        - '/project/packages/b'\n", $capturedContent);
     }
 
     #[Test]
@@ -323,7 +323,7 @@ final class PhpStanRunnerTest extends TestCase
 
         self::assertIsString($capturedContent);
         self::assertStringContainsString(
-            "includes:\n    - " . $this->packageRoot . "/build/phpstan.neon\n",
+            "includes:\n    - '" . $this->packageRoot . "/build/phpstan.neon'\n",
             $capturedContent,
         );
     }
@@ -365,12 +365,85 @@ final class PhpStanRunnerTest extends TestCase
         $runner->run(new ToolRunRequest('phpstan', dryRun: false), new BufferingOutputCollector());
 
         self::assertIsString($capturedContent);
-        self::assertStringContainsString("    paths!:\n        - /project/packages\n", $capturedContent);
+        self::assertStringContainsString("    paths!:\n        - '/project/packages'\n", $capturedContent);
         self::assertStringContainsString(
-            "    excludePaths:\n        analyse:\n            - /project/packages/legacy\n            - /project/packages/*/Tests\n",
+            "    excludePaths:\n        analyse:\n            - '/project/packages/legacy'\n            - '/project/packages/*/Tests'\n",
             $capturedContent,
         );
         self::assertNotContains('/project/packages', $capturedCommand ?? []);
+    }
+
+    #[Test]
+    public function runQuotesPathsInTemporaryConfig(): void
+    {
+        $this->configuration->method('getResolvedPathsForTool')
+            ->with('phpstan')
+            ->willReturn(['/project/we #ird', "/project/it's %x%"]);
+
+        $capturedContent = null;
+        $executor = new ProcessExecutor(function (array $command) use (&$capturedContent): Process {
+            foreach ($command as $arg) {
+                if (str_starts_with($arg, '--configuration=')) {
+                    $capturedContent = file_get_contents(substr($arg, \strlen('--configuration=')));
+                }
+            }
+
+            return $this->createMockProcess(0);
+        });
+
+        $runner = new PhpStanRunner($executor, $this->projectEnv, $this->configLoader);
+        $runner->run(new ToolRunRequest('phpstan', dryRun: false), new BufferingOutputCollector());
+
+        self::assertIsString($capturedContent);
+        // NEON strings in single quotes keep " #" as part of the path; "%%" is a literal "%" for PHPStan
+        self::assertStringContainsString(
+            "    paths!:\n        - '/project/we #ird'\n        - '/project/it''s %%x%%'\n",
+            $capturedContent,
+        );
+    }
+
+    #[Test]
+    public function runLeavesNoTemporaryFilesBehind(): void
+    {
+        $this->configuration->method('getResolvedPathsForTool')
+            ->with('phpstan')
+            ->willReturn(['/project/packages', '/project/config']);
+        $before = glob(sys_get_temp_dir() . '/phpstan_*') ?: [];
+
+        $runner = $this->createRunner();
+        $runner->run(new ToolRunRequest('phpstan', dryRun: false), new BufferingOutputCollector());
+
+        self::assertSame([], array_values(array_diff(glob(sys_get_temp_dir() . '/phpstan_*') ?: [], $before)));
+    }
+
+    #[Test]
+    public function describeAndRunReadConfiguredPathsOnlyOnce(): void
+    {
+        $this->configuration->method('getResolvedPathsForTool')->willReturn([]);
+        $this->configuration->method('getToolConfig')->willReturn([]);
+        $this->configuration->method('getResolvedExcludePathsForTool')->willReturn([]);
+
+        $dumpCalls = 0;
+        $executor = new ProcessExecutor(function (array $command) use (&$dumpCalls): Process {
+            if ($command[1] === 'dump-parameters') {
+                ++$dumpCalls;
+                $process = $this->createMock(Process::class);
+                $process->method('getExitCode')->willReturn(0);
+                $process->method('getOutput')->willReturn(json_encode(['paths' => [$this->packageRoot . '/src']], \JSON_THROW_ON_ERROR));
+
+                return $process;
+            }
+
+            return $this->createMockProcess(0);
+        });
+        $memoryOptimizer = new MemoryOptimizer(new ProjectAnalyzer(), new MemoryCalculator());
+        $runner = new PhpStanRunner($executor, $this->projectEnv, $this->configLoader, $memoryOptimizer);
+        $request = new ToolRunRequest('phpstan', dryRun: false, configOverride: '/project/phpstan.neon');
+
+        $runner->describe($request);
+        $runner->run($request, new BufferingOutputCollector());
+
+        self::assertSame(1, $dumpCalls);
     }
 
     #[Test]
