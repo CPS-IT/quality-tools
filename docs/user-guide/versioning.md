@@ -31,7 +31,7 @@ If you omit the version constraint, Composer resolves the latest release, which 
 
 Once quality-tools development moves on to target a new TYPO3 major version, the previous major version line keeps receiving **bugfixes only, no new features**, for as long as it is still needed. New tool integrations and features are only ever added for the currently targeted TYPO3 version.
 
-A current support matrix (which quality-tools version(s) are actively maintained for which TYPO3 version(s)) is maintained alongside this documentation; check the project README for the up-to-date table.
+Currently, `14.x` (branch `main`) receives new features for TYPO3 v14, and `13.x` (branch `13.x`) receives bugfixes for TYPO3 v13.
 
 ## See Also
 

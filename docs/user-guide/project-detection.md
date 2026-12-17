@@ -1,86 +1,43 @@
 # Project Detection
 
-CPSIT Quality Tools uses an intelligent project detection system to automatically locate your TYPO3 project root. This guide explains how the detection works and how to troubleshoot detection issues.
+CPSIT Quality Tools needs the project root to find the configuration, the scan paths and the vendor directory with the tool binaries. This page describes how the project root is determined.
 
 ## How Project Detection Works
 
-### Detection Algorithm
+1. **Environment variable**: if `QT_PROJECT_ROOT` is set to an existing directory, that directory is the project root.
+2. **Filesystem traversal**: otherwise qt starts in the current working directory and moves upward. The first directory that contains a `composer.json` is the project root.
 
-The tool uses a multi-step process to find your TYPO3 project:
+The content of `composer.json` is not checked. qt does not look for TYPO3 dependencies, and an unreadable or invalid `composer.json` still marks the project root.
 
-1. **Environment Variable Check**: First checks for the `QT_PROJECT_ROOT` environment variable
-2. **Filesystem Traversal**: Starts from current working directory and searches upward
-3. **Composer.json Analysis**: Examines each `composer.json` file found
-4. **TYPO3 Dependency Validation**: Confirms presence of TYPO3 packages
+The project root is determined once per command run.
 
-### Step-by-Step Process
+### Step-by-Step Example
 
 ```
-Current Directory: /path/to/your/project/packages/your-extension
-                          ↓
-1. Check QT_PROJECT_ROOT environment variable
-                          ↓
-2. Look for composer.json in current directory
-   - Found: /path/to/your/project/packages/your-extension/composer.json
-   - Check if contains TYPO3 dependencies: NO
-                          ↓
-3. Move up one level: /path/to/your/project/packages/
-   - Look for composer.json: NOT FOUND
-                          ↓
-4. Move up one level: /path/to/your/project/
-   - Look for composer.json: FOUND
-   - Check if contains TYPO3 dependencies: YES
-                          ↓
-5. Project root found: /path/to/your/project/
+Current directory: /path/to/project/packages/your-extension
+
+1. QT_PROJECT_ROOT is not set
+2. /path/to/project/packages/your-extension/composer.json: not found
+3. /path/to/project/packages/composer.json: not found
+4. /path/to/project/composer.json: found
+5. Project root: /path/to/project
 ```
 
-## TYPO3 Project Identification
+If `packages/your-extension/` has its own `composer.json`, the extension directory becomes the project root. The tool commands then fail, because that directory has no vendor directory:
 
-### Recognized TYPO3 Dependencies
-
-The tool identifies TYPO3 projects by checking for these Composer packages in either `require` or `require-dev` sections:
-
-| Package | Description |
-|---------|-------------|
-| `typo3/cms-core` | TYPO3 Core framework |
-| `typo3/cms` | Complete TYPO3 CMS distribution |
-| `typo3/minimal` | Minimal TYPO3 installation |
-
-### Example Valid composer.json
-
-```json
-{
-    "name": "your/typo3-project",
-    "require": {
-        "typo3/cms-core": "^13.4",
-        "other-dependencies": "..."
-    }
-}
+```
+Vendordirectorynotfound Error (7001): Could not detect vendor directory for project: /path/to/project/packages/your-extension. Tried: Composer APIs, composer.json parsing, environment variables, and standard locations.
 ```
 
-Or:
-
-```json
-{
-    "name": "your/typo3-project",
-    "require-dev": {
-        "typo3/minimal": "^13.4",
-        "dev-dependencies": "..."
-    }
-}
-```
+Run qt from the project root or set `QT_PROJECT_ROOT` in that case.
 
 ## Directory Traversal Details
 
 ### Maximum Search Levels
 
-To prevent infinite loops, the tool limits upward traversal to **10 directory levels**. If no TYPO3 project is found within 10 levels, detection fails.
+qt checks the start directory and up to 9 parent directories (10 directories in total). If none of them contains a `composer.json`, detection fails.
 
-### Filesystem Root Detection
-
-The algorithm stops when it reaches the filesystem root:
-- **Unix/Linux/macOS**: Stops at `/`
-- **Windows**: Stops at drive root (e.g., `C:\`)
+The traversal also stops at the filesystem root.
 
 ### Search Path Example
 
@@ -91,7 +48,7 @@ Search order:
 2. `/home/user/projects/mysite/packages/extension/src/composer.json`
 3. `/home/user/projects/mysite/packages/extension/composer.json`
 4. `/home/user/projects/mysite/packages/composer.json`
-5. `/home/user/projects/mysite/composer.json` ← **TYPO3 project found here**
+5. `/home/user/projects/mysite/composer.json` - project root found here
 
 ## Supported Project Structures
 
@@ -99,145 +56,102 @@ Search order:
 
 ```
 your-project/
-├── composer.json           # Contains typo3/cms-core
-├── vendor/
-├── config/
-│   ├── sites/
-│   └── system/
-├── packages/               # Custom packages
-│   ├── sitepackage/
-│   └── custom-extension/
-└── var/
-```
-
-### TYPO3 with Separate Web Root
-
-```
-your-project/
-├── composer.json           # Contains TYPO3 dependencies
-├── vendor/
-├── config/
-├── packages/
-└── web/                    # Web document root
-    ├── index.php
-    └── typo3/
+|-- composer.json           # Project root
+|-- vendor/
+|-- config/
+|   |-- sites/
+|   `-- system/
+|-- packages/               # Custom packages
+|   |-- sitepackage/
+|   `-- custom-extension/
+`-- var/
 ```
 
 ### Monorepo with Multiple TYPO3 Sites
 
 ```
 monorepo/
-├── site-a/
-│   ├── composer.json       # Contains TYPO3 deps
-│   ├── config/
-│   └── packages/
-├── site-b/
-│   ├── composer.json       # Contains TYPO3 deps
-│   ├── config/
-│   └── packages/
-└── shared/
+|-- site-a/
+|   |-- composer.json       # Project root for site-a
+|   |-- vendor/
+|   |-- config/
+|   `-- packages/
+|-- site-b/
+|   |-- composer.json       # Project root for site-b
+|   |-- vendor/
+|   |-- config/
+|   `-- packages/
+`-- shared/
 ```
+
+Run qt inside `site-a/` or `site-b/`. Each site needs its own vendor directory with qt installed. If the monorepo root has a `composer.json` too, a command run directly in `shared/` takes the monorepo root.
 
 ## Environment Variable Override
 
 ### Using QT_PROJECT_ROOT
 
-You can override automatic detection by setting the `QT_PROJECT_ROOT` environment variable:
+Set `QT_PROJECT_ROOT` to skip the traversal:
 
 ```bash
 # Set for current session
-export QT_PROJECT_ROOT=/path/to/your/typo3/project
-vendor/bin/qt --version
+export QT_PROJECT_ROOT=/path/to/project
+vendor/bin/qt lint:phpstan
 
 # Set for single command
-QT_PROJECT_ROOT=/path/to/project vendor/bin/qt --version
-
-# Windows
-set QT_PROJECT_ROOT=C:\path\to\project
-vendor\bin\qt --version
+QT_PROJECT_ROOT=/path/to/project vendor/bin/qt lint:phpstan
 ```
 
 ### When to Use Override
 
 Use the environment variable when:
-- Automatic detection fails
-- Working with non-standard project structures
+- The nearest `composer.json` is not the one of the project, e.g. in an extension directory
 - Running from outside the project directory
-- Integrating with CI/CD systems
+- The project root is more than 9 levels above the current directory
 
 ### Override Validation
 
-The tool validates that the override path:
-- Exists and is readable
-- Is a directory
-- Contains a valid TYPO3 project structure
+The value is only used if it is an existing directory. qt does not check its content. If the directory does not exist, the variable is ignored without a message and the traversal runs instead.
 
 ## Error Handling
 
 ### Detection Failure
 
-When project detection fails, you'll see this error:
+When no `composer.json` is found, the command stops with this error:
 
 ```
-TYPO3 project root not found. Please run this command from within a TYPO3 project directory, or set the QT_PROJECT_ROOT environment variable.
+Unexpected Error: Composer project root not found. Please run this command from within a Composer project directory, or set the QT_PROJECT_ROOT environment variable.
 ```
+
+`qt --version`, `qt list` and `qt help` work without a project root.
 
 ### Common Causes and Solutions
 
 | Problem | Cause | Solution |
 |---------|-------|----------|
-| No composer.json found | Missing composer.json in project hierarchy | Ensure composer.json exists in project root |
-| No TYPO3 dependencies | composer.json doesn't contain TYPO3 packages | Add typo3/cms-core to require section |
-| Permission denied | File system permissions prevent reading composer.json | Check file/directory permissions |
-| Invalid JSON | Malformed composer.json file | Validate and fix JSON syntax |
-| Too deeply nested | Starting directory more than 10 levels from project root | Use QT_PROJECT_ROOT or run closer to root |
+| No composer.json found | No `composer.json` in the current directory or its parents | Run qt inside the project, or set `QT_PROJECT_ROOT` |
+| Too deeply nested | Current directory more than 9 levels below the project root | Use `QT_PROJECT_ROOT` or run closer to the root |
+| Wrong project root | A `composer.json` in a subdirectory (e.g. an extension) is found first | Run qt from the project root, or set `QT_PROJECT_ROOT` |
+| `QT_PROJECT_ROOT` ignored | The directory does not exist | Check the path |
 
 ## Debugging Detection Issues
 
-### Enable Debug Mode
-
-Get detailed information about the detection process:
+qt does not print the detection steps. Check the project structure manually:
 
 ```bash
-QT_DEBUG=true vendor/bin/qt --version
-```
-
-This will show:
-- Directory traversal steps
-- Composer.json files examined
-- TYPO3 dependency check results
-- Full error stack traces
-
-### Manual Verification
-
-Test your project structure manually:
-
-```bash
-# Check if composer.json exists
+# Check if composer.json exists in the current directory
 ls -la composer.json
-
-# Verify TYPO3 dependencies
-grep -E "typo3/(cms-core|cms|minimal)" composer.json
 
 # Check current directory
 pwd
 
-# Test environment variable
+# Check the environment variable
 echo $QT_PROJECT_ROOT
 ```
 
+`qt config:show` prints the resolved configuration of the detected project, and `-v` shows more details for errors.
+
 ## Best Practices
 
-### Recommended Setup
-
-1. **Keep composer.json in project root**: Place your main composer.json with TYPO3 dependencies at the top level
-2. **Use standard structure**: Follow TYPO3 best practices for directory organization
-3. **Avoid deep nesting**: Don't run commands from deeply nested subdirectories unnecessarily
-4. **Version control**: Keep composer.json in version control to ensure consistency
-
-### Performance Considerations
-
-- Detection runs once per command execution
-- Results are cached during a single command run
-- Filesystem traversal is limited to prevent performance issues
-- Environment variable override is fastest option
+1. **Run from the project root**: the nearest `composer.json` decides the project root
+2. **Keep composer.json in the project root**: with `vendor/` next to it
+3. **Use QT_PROJECT_ROOT in CI**: when jobs do not start in the project root
