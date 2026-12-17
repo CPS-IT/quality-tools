@@ -169,6 +169,57 @@ final class TypoScriptLintRunnerTest extends TestCase
     }
 
     #[Test]
+    public function runEndsWithNoticeWhenAllScanPathsAreExcluded(): void
+    {
+        $this->configuration->method('getResolvedPathsForTool')->willReturn(['/nonexistent/packages/legacy']);
+        $this->configuration->method('getResolvedExcludePathsForTool')->willReturn(['/nonexistent/packages']);
+
+        $executed = false;
+        $executor = new ProcessExecutor(function () use (&$executed): Process {
+            $executed = true;
+
+            return $this->createMockProcess(1);
+        });
+        $collector = new BufferingOutputCollector();
+        $runner = new TypoScriptLintRunner($executor, $this->projectEnv, $this->configLoader);
+
+        $result = $runner->run(new ToolRunRequest('typoscript-lint', dryRun: false), $collector);
+
+        self::assertFalse($executed);
+        self::assertSame(0, $result->exitCode);
+        self::assertStringContainsString('Nothing to lint: all scan paths are excluded', $collector->getOutput());
+    }
+
+    #[Test]
+    public function runFallsBackToDefaultFilePatternsForInvalidConfig(): void
+    {
+        $root = sys_get_temp_dir() . '/qt-tslint-' . uniqid('', true);
+        mkdir($root . '/packages/legacy', 0o777, true);
+        touch($root . '/packages/setup.typoscript');
+        touch($root . '/packages/readme.txt');
+        file_put_contents($root . '/invalid.yml', "filePatterns: [\"*.typoscript\"\n  sniffs: {\n");
+        $root = (string) realpath($root);
+
+        $this->configuration->method('getResolvedPathsForTool')->willReturn([$root . '/packages']);
+        $this->configuration->method('getResolvedExcludePathsForTool')->willReturn([$root . '/packages/legacy']);
+
+        $capturedCommand = null;
+        $runner = new TypoScriptLintRunner($this->createCapturingExecutor($capturedCommand), $this->projectEnv, $this->configLoader);
+        $request = new ToolRunRequest('typoscript-lint', dryRun: false, configOverride: $root . '/invalid.yml');
+
+        try {
+            $runner->run($request, new BufferingOutputCollector());
+        } finally {
+            exec('rm -rf ' . escapeshellarg($root));
+        }
+
+        // typoscript-lint is run with the invalid config and reports the parse error itself
+        self::assertIsArray($capturedCommand);
+        self::assertSame($root . '/invalid.yml', $capturedCommand[2]);
+        self::assertSame([$root . '/packages/setup.typoscript'], \array_slice($capturedCommand, 3));
+    }
+
+    #[Test]
     public function runUsesConfigDirectlyWithoutExcludePaths(): void
     {
         $this->configuration->method('getResolvedPathsForTool')->willReturn(['/project/packages']);

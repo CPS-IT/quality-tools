@@ -13,11 +13,17 @@ use Cpsit\QualityTools\Tool\Runner\DTO\ToolRunDescription;
 use Cpsit\QualityTools\Tool\Runner\DTO\ToolRunRequest;
 use Cpsit\QualityTools\Tool\Runner\DTO\ToolRunResult;
 use Cpsit\QualityTools\Tool\ToolName;
+use Symfony\Component\Yaml\Exception\ParseException;
 use Symfony\Component\Yaml\Yaml;
 
 final readonly class TypoScriptLintRunner implements ToolRunnerInterface
 {
     private const string DEFAULT_CONFIG_FILE = 'typoscript-lint.yml';
+
+    /** File patterns of the shipped configuration, used if a configuration cannot be parsed */
+    private const array DEFAULT_FILE_PATTERNS = ['*.typoscript', '*.tsconfig'];
+
+    private const string ALL_PATHS_EXCLUDED_MESSAGE = 'Nothing to lint: all scan paths are excluded by paths.exclude.';
 
     public function __construct(
         private ProcessExecutor $processExecutor,
@@ -55,10 +61,18 @@ final readonly class TypoScriptLintRunner implements ToolRunnerInterface
 
         $excludePaths = $this->configLoader->load($projectRoot)
             ->getResolvedExcludePathsForTool(ToolName::TypoScriptLint->value, $targetPaths);
-        if ($excludePaths !== []) {
+        if ($excludePaths !== [] && $targetPaths !== []) {
             // TypoScript Lint matches its excludePatterns against file names only,
             // so the paths are split around the excluded directories (ADR-0007)
             $targetPaths = ExcludePaths::splitAround($targetPaths, $excludePaths, $this->readFilePatterns($configPath));
+
+            // Without path arguments, typoscript-lint would lint the paths of its
+            // configuration, including the excluded directories
+            if ($targetPaths === []) {
+                $collector->write(self::ALL_PATHS_EXCLUDED_MESSAGE);
+
+                return new ToolRunResult(0);
+            }
         }
 
         $command = [
@@ -82,6 +96,9 @@ final readonly class TypoScriptLintRunner implements ToolRunnerInterface
     }
 
     /**
+     * A configuration that cannot be parsed falls back to the default file
+     * patterns; typoscript-lint then reports the parse error itself.
+     *
      * @return list<string>
      */
     private function readFilePatterns(string $configPath): array
@@ -90,7 +107,12 @@ final readonly class TypoScriptLintRunner implements ToolRunnerInterface
             return [];
         }
 
-        $config = Yaml::parseFile($configPath);
+        try {
+            $config = Yaml::parseFile($configPath);
+        } catch (ParseException) {
+            return self::DEFAULT_FILE_PATTERNS;
+        }
+
         $patterns = \is_array($config) && \is_array($config['filePatterns'] ?? null) ? $config['filePatterns'] : [];
 
         return array_values(array_filter($patterns, \is_string(...)));

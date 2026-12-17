@@ -9,6 +9,7 @@ use Cpsit\QualityTools\Messaging\Message;
 use Cpsit\QualityTools\Messaging\OutputCollectorInterface;
 use Cpsit\QualityTools\Service\ProcessExecutor;
 use Cpsit\QualityTools\Service\ProjectEnvironment;
+use Cpsit\QualityTools\Tool\ExcludePaths;
 use Cpsit\QualityTools\Tool\Runner\DTO\ToolRunDescription;
 use Cpsit\QualityTools\Tool\Runner\DTO\ToolRunRequest;
 use Cpsit\QualityTools\Tool\Runner\DTO\ToolRunResult;
@@ -60,7 +61,15 @@ final readonly class ComposerNormalizeRunner implements ToolRunnerInterface
         /** @var list<Message> $messages */
         $messages = [];
 
-        foreach ($this->findComposerJsonFiles($request, $projectRoot, $targetPaths) as $composerJsonPath) {
+        $excludePaths = $this->configLoader->load($projectRoot)
+            ->getResolvedExcludePathsForTool(ToolName::ComposerNormalize->value, $targetPaths);
+        $unreadableDirectories = [];
+        $composerJsonFiles = $this->findComposerJsonFiles($request, $projectRoot, $targetPaths, $excludePaths, $unreadableDirectories);
+        foreach ($unreadableDirectories as $directory) {
+            $messages[] = Message::warning(\sprintf('Skipped unreadable directory: %s', $directory));
+        }
+
+        foreach ($composerJsonFiles as $composerJsonPath) {
             ++$foundFiles;
 
             $command = [$composerExecutable, 'normalize'];
@@ -112,16 +121,24 @@ final readonly class ComposerNormalizeRunner implements ToolRunnerInterface
     /**
      * Collect the composer.json files to check.
      *
-     * Every composer.json below the search paths is found recursively. Without
-     * --path and without tool-specific paths, the project's own composer.json is
-     * checked as well, since the default scan paths do not contain it.
+     * Every composer.json below the search paths is found recursively, except in
+     * excluded and unreadable directories. Without --path and without tool-specific
+     * paths, the project's own composer.json is checked as well, since the default
+     * scan paths do not contain it.
      *
      * @param list<string> $searchPaths
+     * @param list<string> $excludePaths          Absolute paths (see ADR-0007)
+     * @param list<string> $unreadableDirectories Receives the skipped unreadable directories
      *
      * @return list<string>
      */
-    private function findComposerJsonFiles(ToolRunRequest $request, string $projectRoot, array $searchPaths): array
-    {
+    private function findComposerJsonFiles(
+        ToolRunRequest $request,
+        string $projectRoot,
+        array $searchPaths,
+        array $excludePaths,
+        array &$unreadableDirectories,
+    ): array {
         $files = [];
 
         if ($request->pathOverride === null
@@ -132,7 +149,7 @@ final readonly class ComposerNormalizeRunner implements ToolRunnerInterface
         }
 
         foreach ($searchPaths as $searchPath) {
-            array_push($files, ...$this->findBelow($searchPath));
+            array_push($files, ...$this->findBelow($searchPath, $excludePaths, $unreadableDirectories));
         }
 
         $unique = [];
@@ -144,10 +161,17 @@ final readonly class ComposerNormalizeRunner implements ToolRunnerInterface
     }
 
     /**
+     * @param list<string> $excludePaths
+     * @param list<string> $unreadableDirectories
+     *
      * @return list<string>
      */
-    private function findBelow(string $path): array
+    private function findBelow(string $path, array $excludePaths, array &$unreadableDirectories): array
     {
+        if ($this->isExcluded($path, $excludePaths)) {
+            return [];
+        }
+
         if (is_file($path)) {
             return basename($path) === self::COMPOSER_JSON ? [$path] : [];
         }
@@ -156,11 +180,37 @@ final readonly class ComposerNormalizeRunner implements ToolRunnerInterface
             return [];
         }
 
+        if (!$this->isTraversable($path)) {
+            $unreadableDirectories[] = $path;
+
+            return [];
+        }
+
         $directories = new \RecursiveCallbackFilterIterator(
             new \RecursiveDirectoryIterator($path, \FilesystemIterator::SKIP_DOTS),
-            static fn (\SplFileInfo $entry): bool => !$entry->isDir()
-                || (!str_starts_with($entry->getFilename(), '.')
-                    && !\in_array($entry->getFilename(), self::SKIPPED_DIRECTORIES, true)),
+            function (\SplFileInfo $entry) use ($excludePaths, &$unreadableDirectories): bool {
+                if ($this->isExcluded($entry->getPathname(), $excludePaths)) {
+                    return false;
+                }
+
+                if (!$entry->isDir()) {
+                    return true;
+                }
+
+                if (str_starts_with($entry->getFilename(), '.')
+                    || \in_array($entry->getFilename(), self::SKIPPED_DIRECTORIES, true)
+                ) {
+                    return false;
+                }
+
+                if (!$this->isTraversable($entry->getPathname())) {
+                    $unreadableDirectories[] = $entry->getPathname();
+
+                    return false;
+                }
+
+                return true;
+            },
         );
 
         $files = [];
@@ -174,6 +224,28 @@ final readonly class ComposerNormalizeRunner implements ToolRunnerInterface
         sort($files);
 
         return $files;
+    }
+
+    /**
+     * Exclude paths are resolved without symlinks, so the path is compared the same way.
+     *
+     * @param list<string> $excludePaths
+     */
+    private function isExcluded(string $path, array $excludePaths): bool
+    {
+        if ($excludePaths === []) {
+            return false;
+        }
+
+        return ExcludePaths::matches(realpath($path) ?: $path, $excludePaths);
+    }
+
+    /**
+     * A directory can be listed only if it is readable and executable.
+     */
+    private function isTraversable(string $directory): bool
+    {
+        return is_readable($directory) && is_executable($directory);
     }
 
     /**

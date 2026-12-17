@@ -198,6 +198,65 @@ final class ComposerNormalizeRunnerTest extends TestCase
     }
 
     #[Test]
+    public function runSkipsExcludedDirectories(): void
+    {
+        $this->configuration->method('getToolPaths')
+            ->with('composer-normalize')
+            ->willReturn(['packages']);
+        $this->configuration->method('getResolvedPathsForTool')
+            ->with('composer-normalize')
+            ->willReturn([$this->fixtureRoot . '/packages']);
+        $this->configuration->method('getResolvedExcludePathsForTool')
+            ->with('composer-normalize', [$this->fixtureRoot . '/packages'])
+            ->willReturn([realpath($this->fixtureRoot . '/packages/group')]);
+
+        $checkedFiles = $this->runAndCollectCheckedFiles(new ToolRunRequest('composer-normalize', dryRun: true));
+
+        self::assertSame([$this->fixtureRoot . '/packages/a/composer.json'], $checkedFiles);
+    }
+
+    #[Test]
+    public function runSkipsUnreadableDirectoriesWithWarning(): void
+    {
+        if (\function_exists('posix_getuid') && posix_getuid() === 0) {
+            self::markTestSkipped('Directory permissions do not apply to root.');
+        }
+
+        $locked = $this->fixtureRoot . '/packages/locked';
+        (new Filesystem())->dumpFile($locked . '/composer.json', '{}');
+        chmod($locked, 0o000);
+
+        $this->configuration->method('getToolPaths')
+            ->with('composer-normalize')
+            ->willReturn(['packages']);
+        $this->configuration->method('getResolvedPathsForTool')
+            ->with('composer-normalize')
+            ->willReturn([$this->fixtureRoot . '/packages']);
+
+        $checkedFiles = [];
+        $executor = new ProcessExecutor(function (array $command) use (&$checkedFiles): Process {
+            $checkedFiles[] = $command[array_key_last($command)];
+
+            return $this->createMockProcess(0);
+        });
+
+        try {
+            $result = (new ComposerNormalizeRunner($executor, $this->projectEnv, $this->configLoader))
+                ->run(new ToolRunRequest('composer-normalize', dryRun: true), new BufferingOutputCollector());
+        } finally {
+            chmod($locked, 0o755);
+        }
+
+        self::assertSame([
+            $this->fixtureRoot . '/packages/a/composer.json',
+            $this->fixtureRoot . '/packages/group/b/composer.json',
+        ], $checkedFiles);
+        $warnings = $result->getMessagesBySeverity(MessageSeverity::Warning);
+        self::assertCount(1, $warnings);
+        self::assertSame('Skipped unreadable directory: ' . $locked, $warnings[0]->text);
+    }
+
+    #[Test]
     public function runChecksEachComposerJsonOnlyOnce(): void
     {
         $this->configuration->method('getToolPaths')
