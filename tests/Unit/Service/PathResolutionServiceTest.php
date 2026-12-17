@@ -404,12 +404,12 @@ final class PathResolutionServiceTest extends TestCase
             );
 
             // Literal entries are made absolute and kept only if they exist, glob entries are
-            // kept as patterns, and "vendor/" is dropped because it contains a scan path
+            // expanded, and "vendor/" is dropped because it contains a scan path
             self::assertSame(
                 [
                     $root . '/packages/legacy',
                     $root . '/var',
-                    $root . '/packages/*/Tests',
+                    $root . '/packages/a/Tests',
                     $root . '/packages/a',
                 ],
                 $result,
@@ -493,11 +493,61 @@ final class PathResolutionServiceTest extends TestCase
             // "vendor/" is dropped because it contains a scan path; "vendor-assets"
             // is a project directory and not mapped to the vendor directory
             self::assertSame(
-                [$root . '/app/vendor/acme/*/Tests', $root . '/app/vendor/other', $root . '/vendor-assets'],
+                [$root . '/app/vendor/acme/one/Tests', $root . '/app/vendor/other', $root . '/vendor-assets'],
                 $result,
             );
         } finally {
             $this->removeComposerProject($projectRoot);
+        }
+    }
+
+    public function testGetResolvedExcludePathsForToolDoesNotMatchAcrossDirectorySeparators(): void
+    {
+        $projectRoot = $this->createProjectWithDirectories(['packages/a/Tests', 'packages/a/Classes/Tests', 'packages/b']);
+        $data = ['quality-tools' => ['paths' => ['exclude' => ['packages/*/Tests', 'packages/{b,c}']]]];
+
+        try {
+            $root = (string) realpath($projectRoot);
+            $result = $this->pathResolutionService->getResolvedExcludePathsForTool($data, 'rector', $projectRoot, [$root . '/packages']);
+
+            // "*" stops at "/", like in paths.scan: packages/a/Classes/Tests is not excluded
+            self::assertSame([$root . '/packages/a/Tests', $root . '/packages/b'], $result);
+        } finally {
+            $this->removeDirectory($projectRoot);
+        }
+    }
+
+    public function testGetResolvedExcludePathsForToolKeepsScanPathsMatchedByGlobEntries(): void
+    {
+        $projectRoot = $this->createComposerProject('vendor', ['vendor/cpsit/pkg/Classes', 'vendor/other/pkg']);
+        $data = ['quality-tools' => ['paths' => ['exclude' => ['vendor/*']]]];
+
+        try {
+            $root = (string) realpath($projectRoot);
+            $result = $this->pathResolutionService->getResolvedExcludePathsForTool($data, 'rector', $projectRoot, [$root . '/vendor/cpsit/pkg/Classes']);
+
+            // vendor/cpsit contains the scan path and is dropped like a literal entry
+            self::assertNotContains($root . '/vendor/cpsit', $result);
+            self::assertContains($root . '/vendor/other', $result);
+        } finally {
+            $this->removeComposerProject($projectRoot);
+        }
+    }
+
+    public function testGetResolvedExcludePathsForToolEscapesGlobCharactersInProjectRoot(): void
+    {
+        $projectRoot = sys_get_temp_dir() . '/qt-exclude-[x]-' . uniqid('', true);
+        mkdir($projectRoot . '/packages/a/Tests', 0o777, true);
+        mkdir($projectRoot . '/x/packages/b/Tests', 0o777, true);
+        $data = ['quality-tools' => ['paths' => ['exclude' => ['packages/*/Tests']]]];
+
+        try {
+            $root = (string) realpath($projectRoot);
+            $result = $this->pathResolutionService->getResolvedExcludePathsForTool($data, 'rector', $projectRoot, [$root . '/packages']);
+
+            self::assertSame([$root . '/packages/a/Tests'], $result);
+        } finally {
+            $this->removeDirectory($projectRoot);
         }
     }
 

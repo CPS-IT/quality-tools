@@ -36,7 +36,7 @@ final class ScanPathGuard
         $configuredEntries = $configuration->getToolPaths($tool);
         if ($configuredEntries === []) {
             $scanPaths = $configuration->getScanPaths();
-            $configuredEntries = $scanPaths === ConfigurationInterface::DEFAULT_SCAN_PATHS ? [] : $scanPaths;
+            $configuredEntries = self::isDefault($scanPaths) ? [] : $scanPaths;
         }
 
         if ($configuredEntries === []) {
@@ -44,5 +44,33 @@ final class ScanPathGuard
         }
 
         throw new ConfigurationException(\sprintf(self::NO_PATH_MESSAGE, $tool, implode(', ', array_map(static fn (string $entry): string => '"' . $entry . '"', $configuredEntries))));
+    }
+
+    /**
+     * Whether the entries are the default scan paths, ignoring order, a
+     * leading "./" and a trailing "/".
+     *
+     * @param list<string> $entries
+     */
+    private static function isDefault(array $entries): bool
+    {
+        return self::normalize($entries) === self::normalize(ConfigurationInterface::DEFAULT_SCAN_PATHS);
+    }
+
+    /**
+     * @param list<string> $entries
+     *
+     * @return list<string>
+     */
+    private static function normalize(array $entries): array
+    {
+        $normalized = array_map(
+            static fn (string $entry): string => rtrim((string) preg_replace('#^(\./)+#', '', $entry), '/'),
+            $entries,
+        );
+        $normalized = array_values(array_unique($normalized));
+        sort($normalized);
+
+        return $normalized;
     }
 }

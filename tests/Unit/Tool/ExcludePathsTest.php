@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cpsit\QualityTools\Tests\Unit\Tool;
 
+use Cpsit\QualityTools\Configuration\ConfigurationInterface;
 use Cpsit\QualityTools\Tool\ExcludePaths;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -23,12 +24,27 @@ final class ExcludePathsTest extends TestCase
     #[Test]
     public function environmentValueRoundTrips(): void
     {
-        $paths = ['/project/packages/legacy', '/project/packages/*/Tests'];
+        $paths = ['/project/packages/legacy', '/project/packages/a/Tests'];
 
         $_SERVER[ExcludePaths::ENVIRONMENT_VARIABLE] = ExcludePaths::toEnvironmentValue($paths);
 
         self::assertTrue(ExcludePaths::isProvided());
         self::assertSame($paths, ExcludePaths::fromEnvironment());
+    }
+
+    #[Test]
+    public function environmentValueForToolUsesResolvedExcludePathsOfTool(): void
+    {
+        $configuration = $this->createMock(ConfigurationInterface::class);
+        $configuration->expects(self::once())
+            ->method('getResolvedExcludePathsForTool')
+            ->with('rector', ['/project/packages'])
+            ->willReturn(['/project/packages/a/Tests']);
+
+        self::assertSame(
+            '["/project/packages/a/Tests"]',
+            ExcludePaths::environmentValueForTool($configuration, 'rector', ['/project/packages']),
+        );
     }
 
     #[Test]
@@ -55,27 +71,20 @@ final class ExcludePathsTest extends TestCase
             'excluded directory itself' => ['/project/packages/legacy', true],
             'file below excluded directory' => ['/project/packages/legacy/Classes/A.php', true],
             'sibling with same prefix' => ['/project/packages/legacy2/A.php', false],
-            'file below pattern match' => ['/project/packages/a/Tests/Unit/ATest.php', true],
+            'file below second exclude path' => ['/project/packages/a/Tests/Unit/ATest.php', true],
             'unrelated file' => ['/project/packages/a/Classes/A.php', false],
+            'glob characters are literal' => ['/project/packages/b/Tests/BTest.php', false],
+            'root with brackets' => ['/pro[j]ect/packages/a/A.php', true],
         ];
     }
 
     #[Test]
     #[DataProvider('pathProvider')]
-    public function matchesChecksDirectoriesAndPatterns(string $path, bool $expected): void
+    public function matchesChecksPathsLiterally(string $path, bool $expected): void
     {
-        $excludePaths = ['/project/packages/legacy', '/project/packages/*/Tests'];
+        $excludePaths = ['/project/packages/legacy', '/project/packages/a/Tests', '/project/packages/*/Tests', '/pro[j]ect/packages/a/'];
 
         self::assertSame($expected, ExcludePaths::matches($path, $excludePaths));
-    }
-
-    #[Test]
-    public function toFilePatternsCoversFilesBelowExcludePaths(): void
-    {
-        self::assertSame(
-            ['/project/var', '/project/var/*', '/project/packages/*/Tests', '/project/packages/*/Tests/*'],
-            ExcludePaths::toFilePatterns(['/project/var', '/project/packages/*/Tests']),
-        );
     }
 
     #[Test]
@@ -92,7 +101,7 @@ final class ExcludePathsTest extends TestCase
         try {
             $result = ExcludePaths::splitAround(
                 [$root . '/packages', $root . '/config'],
-                [$root . '/packages/legacy', $root . '/packages/*/Tests'],
+                [$root . '/packages/legacy', $root . '/packages/a/Tests'],
                 ['*.typoscript', '*.tsconfig'],
             );
 

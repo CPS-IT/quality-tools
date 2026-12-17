@@ -30,19 +30,28 @@ Exclude entries have always been interpreted relative to the project root (see
 We will resolve exclude entries once in qt and hand them to each tool in the form the tool supports.
 
 - Exclude entries stay relative to the project root. Literal entries are made absolute and only kept
-  if they exist; entries with glob characters are kept as absolute fnmatch patterns. Excluding a
-  directory at any depth needs a pattern such as `packages/*/Tests`.
+  if they exist. Entries with glob characters (`*`, `?`, `[`, `{`) are expanded by qt with `glob()`,
+  the same way as scan entries (ADR-0008): `*` does not cross `/`, and the project root is escaped
+  before the entry is appended. Every tool receives the same list of existing absolute paths, and a
+  path excludes everything below it. Excluding a directory at any depth needs a pattern such as
+  `packages/*/Tests`. (Amended by GL#80; before, patterns were passed on as fnmatch patterns, and each
+  tool matched them in its own way: PHP CS Fixer and PHPStan matched across `/`, Rector did not
+  exclude the files below a matched directory, and TypoScript Lint expanded them with `glob()`.)
 - The global `paths.exclude` and the tool-level `tools.<tool>.paths.exclude` are combined.
 - Rector, Fractor and PHP CS Fixer receive the list in the environment variable `QT_EXCLUDE_PATHS`
   (JSON). The shipped configurations read it through `Cpsit\QualityTools\Tool\ExcludePaths`.
   Custom project configurations can use the same class.
 - PHPStan receives the list as `excludePaths` in the temporary configuration the runner already
   writes; the runner now also writes it for a single path when there are exclusions.
+  PHPStan reads an entry with `*`, `?`, `[` or `]` as fnmatch pattern and replaces backslashes, so
+  the runner writes these characters as bracket expressions (`[[]`, `[*]`, `[?]`) that match them
+  literally.
 - For TypoScript Lint, the runner splits the scan paths around the excluded directories: a
   directory that contains an excluded path is replaced by its children, minus the excluded ones.
   Files at such a level are passed only if they match the `filePatterns` of the configuration.
-- An exclude entry that contains a scan path (e.g. the default `vendor/` while `vendor/cpsit/*` is
-  scanned) is dropped for that run, so explicitly scanned paths stay analysed.
+- An exclude entry, or a path matched by a glob entry, that contains a scan path (e.g. the default
+  `vendor/` or `vendor/*` while `vendor/cpsit/*` is scanned) is dropped for that run, so explicitly
+  scanned paths stay analysed.
 
 ## Consequences
 
@@ -56,6 +65,9 @@ We will resolve exclude entries once in qt and hand them to each tool in the for
   unless they read `ExcludePaths::fromEnvironment()`.
 - The default `Tests/` exclusion still only covers `<project root>/Tests`, which may not be what
   users expect from the name.
+
+- Glob entries are expanded when the command starts; a directory created during the run is not
+  excluded. A long expansion is passed in full to every tool.
 
 ### Neutral Consequences
 - The shipped `php-cs-fixer.php` no longer sets `in()` directories when run by qt, so the command
@@ -81,5 +93,7 @@ We will resolve exclude entries once in qt and hand them to each tool in the for
 ## References
 
 - GL#44: paths.exclude is not applied to the paths passed to the tools
+- GL#80: exclude globs crossed `/`, scanned paths were excluded by glob entries
+- ADR-0008: scan path entry semantics
 - GL#31: Story 6.2, additional scan paths and tool-specific path overrides
 - `src/Utility/PathExclusionFilter.php`: existing root-relative interpretation of exclude entries

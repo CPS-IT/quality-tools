@@ -87,7 +87,11 @@ final readonly class PhpCsFixerRunner implements ToolRunnerInterface
         $command = $this->applyMemoryLimit($command, $targetPaths);
 
         $environment = $_SERVER;
-        $environment[ExcludePaths::ENVIRONMENT_VARIABLE] = $this->resolveExcludePaths($projectRoot, $targetPaths);
+        $environment[ExcludePaths::ENVIRONMENT_VARIABLE] = ExcludePaths::environmentValueForTool(
+            $this->configLoader->load($projectRoot),
+            ToolName::PhpCsFixer->value,
+            $targetPaths,
+        );
 
         $exitCode = $this->processExecutor->executeWithCollector(
             $command,
@@ -152,16 +156,5 @@ final readonly class PhpCsFixerRunner implements ToolRunnerInterface
     private function shouldEnableCache(ToolRunRequest $request): bool
     {
         return (bool) ($request->toolOptions['cache'] ?? false);
-    }
-
-    /**
-     * @param list<string> $targetPaths
-     */
-    private function resolveExcludePaths(string $projectRoot, array $targetPaths): string
-    {
-        return ExcludePaths::toEnvironmentValue(
-            $this->configLoader->load($projectRoot)
-                ->getResolvedExcludePathsForTool(ToolName::PhpCsFixer->value, $targetPaths),
-        );
     }
 }

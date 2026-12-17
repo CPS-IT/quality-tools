@@ -87,7 +87,11 @@ final readonly class FractorRunner implements ToolRunnerInterface
             $environment['QT_DYNAMIC_PATHS'] = json_encode($targetPaths, JSON_THROW_ON_ERROR);
         }
 
-        $environment[ExcludePaths::ENVIRONMENT_VARIABLE] = $this->resolveExcludePaths($projectRoot, $targetPaths);
+        $environment[ExcludePaths::ENVIRONMENT_VARIABLE] = ExcludePaths::environmentValueForTool(
+            $this->configLoader->load($projectRoot),
+            ToolName::Fractor->value,
+            $targetPaths,
+        );
 
         $command = $this->applyMemoryLimit($command, $targetPaths);
 
@@ -162,16 +166,5 @@ final readonly class FractorRunner implements ToolRunnerInterface
         $paths = ScanPathGuard::resolvePaths($configuration, ToolName::Fractor->value);
 
         return $paths !== [] ? $paths : [$projectRoot];
-    }
-
-    /**
-     * @param list<string> $targetPaths
-     */
-    private function resolveExcludePaths(string $projectRoot, array $targetPaths): string
-    {
-        return ExcludePaths::toEnvironmentValue(
-            $this->configLoader->load($projectRoot)
-                ->getResolvedExcludePathsForTool(ToolName::Fractor->value, $targetPaths),
-        );
     }
 }

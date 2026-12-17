@@ -17,9 +17,6 @@ use Symfony\Component\Filesystem\Filesystem;
  */
 final class PathScanner
 {
-    /** Characters with a special meaning in glob() patterns, including GLOB_BRACE */
-    private const array GLOB_META_CHARACTERS = ['\\', '*', '?', '[', ']', '{', '}'];
-
     private readonly string $projectRoot;
     private ?string $vendorPath = null;
     private array $resolvedPathsCache = [];
@@ -238,9 +235,7 @@ final class PathScanner
      */
     private function containsGlobCharacters(string $pattern): bool
     {
-        return str_contains($pattern, '*')
-            || str_contains($pattern, '?')
-            || str_contains($pattern, '[');
+        return GlobPattern::isPattern($pattern);
     }
 
     /**
@@ -249,11 +244,7 @@ final class PathScanner
     private function resolveGlobPattern(string $pattern): array
     {
         $absolutePattern = $this->buildAbsolutePattern($pattern);
-        $matches = glob($absolutePattern, GLOB_BRACE);
-
-        if ($matches === false) {
-            return [];
-        }
+        $matches = GlobPattern::expand($absolutePattern);
 
         // Filter to existing directories/files and normalize paths
         $normalizedPaths = [];
@@ -301,25 +292,10 @@ final class PathScanner
 
         // Handle vendor/ prefix for vendor namespace resolution
         if ($this->vendorPath !== null && str_starts_with($pattern, 'vendor/')) {
-            return $this->escapeGlobCharacters($this->vendorPath) . '/' . substr($pattern, 7);
+            return GlobPattern::escape($this->vendorPath) . '/' . substr($pattern, 7);
         }
 
-        return $this->escapeGlobCharacters($this->projectRoot) . '/' . ltrim($pattern, '/');
-    }
-
-    /**
-     * Escape glob characters in a literal path.
-     *
-     * glob() treats a backslash as escape character on systems with "/" as
-     * directory separator only; elsewhere the path is returned unchanged.
-     */
-    private function escapeGlobCharacters(string $path): string
-    {
-        if (DIRECTORY_SEPARATOR !== '/') {
-            return $path;
-        }
-
-        return addcslashes($path, implode('', self::GLOB_META_CHARACTERS));
+        return GlobPattern::escape($this->projectRoot) . '/' . ltrim($pattern, '/');
     }
 
     /**
