@@ -10,40 +10,41 @@ use Cpsit\QualityTools\Messaging\OutputCollectorInterface;
 use Cpsit\QualityTools\Service\MemoryOptimizer;
 use Cpsit\QualityTools\Service\ProcessExecutor;
 use Cpsit\QualityTools\Service\ProjectEnvironment;
+use Cpsit\QualityTools\Service\ScanPathService;
+use Cpsit\QualityTools\Service\ToolConfigFileReader;
 use Cpsit\QualityTools\Tool\Runner\DTO\ToolRunDescription;
 use Cpsit\QualityTools\Tool\Runner\DTO\ToolRunRequest;
 use Cpsit\QualityTools\Tool\Runner\DTO\ToolRunResult;
 use Cpsit\QualityTools\Tool\ToolName;
 use Symfony\Component\Filesystem\Path;
 
-final class PhpStanRunner implements ToolRunnerInterface
+final readonly class PhpStanRunner implements ToolRunnerInterface
 {
     private const string DEFAULT_CONFIG_FILE = 'phpstan.neon';
     private const string OPTION_LEVEL = 'level';
     private const string OPTION_MEMORY_LIMIT = 'memory-limit';
     private const string CONFIG_LEVEL = 'level';
     private const string CONFIG_MEMORY_LIMIT = 'memory_limit';
-    private const string PARAMETER_PATHS = 'paths';
     private const string TEMPORARY_FILE_PREFIX = 'phpstan_';
     private const string TEMPORARY_FILE_SUFFIX = '.neon';
 
     /** fnmatch bracket expressions for characters that PHPStan would read as pattern */
     private const array FNMATCH_LITERALS = ['[' => '[[]', '*' => '[*]', '?' => '[?]'];
 
-    /**
-     * parameters.paths read from a PHPStan configuration, keyed by config path
-     * and project root, so describe() and run() start "dump-parameters" once.
-     *
-     * @var array<string, list<string>>
-     */
-    private array $configuredPaths = [];
+    private ScanPathService $scanPathService;
+
+    private ToolConfigFileReader $toolConfigFileReader;
 
     public function __construct(
-        private readonly ProcessExecutor $processExecutor,
-        private readonly ProjectEnvironment $projectEnv,
-        private readonly ConfigurationLoaderInterface $configLoader,
-        private readonly ?MemoryOptimizer $memoryOptimizer = null,
+        private ProcessExecutor $processExecutor,
+        private ProjectEnvironment $projectEnv,
+        private ConfigurationLoaderInterface $configLoader,
+        private ?MemoryOptimizer $memoryOptimizer = null,
+        ?ScanPathService $scanPathService = null,
+        ?ToolConfigFileReader $toolConfigFileReader = null,
     ) {
+        $this->scanPathService = $scanPathService ?? new ScanPathService($configLoader);
+        $this->toolConfigFileReader = $toolConfigFileReader ?? new ToolConfigFileReader($processExecutor, $projectEnv);
     }
 
     public function supportedTools(): array
@@ -70,7 +71,7 @@ final class PhpStanRunner implements ToolRunnerInterface
             targetPaths: $targetPaths,
             metrics: $metrics,
             memoryLimit: $memoryLimit,
-            warnings: ScanPathWarnings::collect($this->configLoader, $projectRoot, $request),
+            warnings: $this->scanPathService->collectWarnings($request, $projectRoot),
         );
     }
 
@@ -158,11 +159,7 @@ final class PhpStanRunner implements ToolRunnerInterface
      */
     private function resolveTargetPaths(ToolRunRequest $request, string $projectRoot): array
     {
-        if ($request->pathOverride !== null) {
-            return [$request->pathOverride];
-        }
-
-        return ScanPathGuard::resolvePaths($this->configLoader->load($projectRoot), ToolName::PhpStan->value);
+        return $this->scanPathService->resolveTargetPaths($request, $projectRoot);
     }
 
     /**
@@ -214,55 +211,7 @@ final class PhpStanRunner implements ToolRunnerInterface
             return $targetPaths;
         }
 
-        return $this->readConfiguredPaths($configPath, $projectRoot);
-    }
-
-    /**
-     * Read parameters.paths as PHPStan resolves them, including includes and
-     * placeholders such as %currentWorkingDirectory%. Returns an empty list if
-     * the parameters cannot be read.
-     *
-     * @return list<string>
-     */
-    private function readConfiguredPaths(string $configPath, string $projectRoot): array
-    {
-        $cacheKey = $configPath . "\0" . $projectRoot;
-
-        return $this->configuredPaths[$cacheKey] ??= $this->dumpConfiguredPaths($configPath, $projectRoot);
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function dumpConfiguredPaths(string $configPath, string $projectRoot): array
-    {
-        $output = $this->processExecutor->executeAndCapture(
-            [
-                $this->projectEnv->getVendorBinPath() . '/phpstan',
-                'dump-parameters',
-                '--configuration=' . $configPath,
-                '--json',
-            ],
-            $projectRoot,
-            $_SERVER,
-        );
-        if ($output === null) {
-            return [];
-        }
-
-        $parameters = json_decode($output, true);
-        if (!\is_array($parameters) || !\is_array($parameters[self::PARAMETER_PATHS] ?? null)) {
-            return [];
-        }
-
-        $paths = [];
-        foreach ($parameters[self::PARAMETER_PATHS] as $path) {
-            if (\is_string($path) && $path !== '') {
-                $paths[] = $this->toAbsolutePath($path, $projectRoot);
-            }
-        }
-
-        return $paths;
+        return $this->toolConfigFileReader->readPhpStanPaths($configPath, $projectRoot);
     }
 
     /**
@@ -339,11 +288,6 @@ final class PhpStanRunner implements ToolRunnerInterface
     }
 
     /**
-     * Quote a path as a NEON string: single quotes keep characters such as " #",
-     * "[" or ":" as part of the path, and "%%" stops PHPStan from reading
-     * "%name%" as a parameter.
-     */
-    /**
      * PHPStan reads an exclude path with "*", "?", "[" or "]" as fnmatch pattern and
      * turns backslashes into "/", so these characters are written as bracket
      * expressions that match them literally. A pattern that matches a directory
@@ -358,6 +302,11 @@ final class PhpStanRunner implements ToolRunnerInterface
         return strtr($path, self::FNMATCH_LITERALS);
     }
 
+    /**
+     * Quote a path as a NEON string: single quotes keep characters such as " #",
+     * "[" or ":" as part of the path, and "%%" stops PHPStan from reading
+     * "%name%" as a parameter.
+     */
     private function toNeonString(string $value): string
     {
         return "'" . str_replace(["'", '%'], ["''", '%%'], $value) . "'";

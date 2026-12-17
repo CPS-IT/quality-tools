@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cpsit\QualityTools\Service;
 
+use Cpsit\QualityTools\Exception\ProcessException;
 use Cpsit\QualityTools\Exception\QualityToolsException;
 use Cpsit\QualityTools\Exception\TransientException;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -171,7 +172,9 @@ class ErrorHandler
 
             case 'process':
                 $output->writeln('<comment>Additional Help:</comment>');
-                $output->writeln('  - Check if the tool binary is installed and accessible');
+                if ($exception->getCode() !== ProcessException::ERROR_PROCESS_TIMEOUT) {
+                    $output->writeln('  - Check if the tool binary is installed and accessible');
+                }
                 $output->writeln('  - Narrow the analysed paths with --path or paths.scan in .quality-tools.yaml');
                 $output->writeln('  - Verify sufficient system resources (memory, disk space)');
                 break;

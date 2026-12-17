@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cpsit\QualityTools\Tests\Unit\Service;
 
 use Cpsit\QualityTools\Exception\ConfigurationException;
+use Cpsit\QualityTools\Exception\ProcessException;
 use Cpsit\QualityTools\Exception\TransientException;
 use Cpsit\QualityTools\Service\ErrorHandler;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -43,6 +44,27 @@ final class ErrorHandlerTest extends TestCase
         self::assertStringContainsString('Troubleshooting:', $output);
         self::assertStringContainsString('1. Check file path', $output);
         self::assertStringContainsString('2. Verify permissions', $output);
+    }
+
+    public function testProcessErrorHelpMentionsToolBinary(): void
+    {
+        $exception = new ProcessException('phpstan failed', ProcessException::ERROR_PROCESS_EXECUTION_FAILED);
+
+        $this->errorHandler->handleException($exception, $this->output);
+
+        self::assertStringContainsString('Check if the tool binary is installed', $this->output->fetch());
+    }
+
+    public function testProcessTimeoutHelpDoesNotMentionToolBinary(): void
+    {
+        $exception = new ProcessException('phpstan was stopped after 300 seconds', ProcessException::ERROR_PROCESS_TIMEOUT);
+
+        $exitCode = $this->errorHandler->handleException($exception, $this->output);
+
+        $output = $this->output->fetch();
+        self::assertSame(3, $exitCode);
+        self::assertStringNotContainsString('tool binary', $output);
+        self::assertStringContainsString('Narrow the analysed paths', $output);
     }
 
     public function testHandleStructuredExceptionVerbose(): void

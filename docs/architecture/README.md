@@ -23,6 +23,9 @@ New ADRs should be created using the template at: `docs/.templates/adr.md`
 | [0007](0007-apply-exclude-paths-per-tool.md) | Apply Exclude Paths per Tool | Accepted | GL#44 |
 | [0008](0008-scan-path-entry-semantics.md) | Scan Path Entry Semantics: Directories, Globs and Unmatched Patterns | Accepted | GL#52 |
 | [0009](0009-process-timeout-for-analysis-runs-only.md) | Process Timeout for Analysis Runs Only | Accepted | GL#82 |
+| [0010](0010-remove-package-level-configuration-source.md) | Remove the Package-Level Configuration Source | Accepted | GL#62 |
+| [0011](0011-deprecate-path-options-without-effect.md) | Deprecate Path Options Without Effect | Accepted | GL#51, GL#58 |
+| [0012](0012-environment-variables-for-shipped-tool-configurations.md) | Environment Variables for Shipped Tool Configurations | Accepted | GL#47, GL#84 |
 
 ## Creating New ADRs
 

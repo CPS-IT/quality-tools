@@ -9,6 +9,7 @@ namespace Cpsit\QualityTools\Tool;
  *
  * The runners pass the configured version to the tool processes in an
  * environment variable; the shipped tool configurations read it from there.
+ * It reads $_SERVER directly, because it runs inside the tool process (see ADR-0012).
  */
 final readonly class PhpVersionTarget
 {

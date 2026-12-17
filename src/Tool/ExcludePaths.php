@@ -12,7 +12,8 @@ use Cpsit\QualityTools\Configuration\ConfigurationInterface;
  *
  * The runners pass them to the tool processes in an environment variable; the
  * shipped Rector, Fractor and PHP CS Fixer configurations read them from there
- * (see ADR-0007). Custom tool configurations can do the same.
+ * (see ADR-0007). Custom tool configurations can do the same. It reads
+ * $_SERVER directly, because it runs inside the tool process (see ADR-0012).
  */
 final class ExcludePaths
 {
