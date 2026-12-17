@@ -31,6 +31,14 @@ final class ScanPathGuardTest extends TestCase
     }
 
     #[Test]
+    public function treatsDefaultScanPathsInOtherSpellingAsDefault(): void
+    {
+        $configuration = $this->createConfiguration([], [], ['./config/system', 'packages']);
+
+        self::assertSame([], ScanPathGuard::resolvePaths($configuration, 'rector'));
+    }
+
+    #[Test]
     public function returnsEmptyListWhenNoScanPathsAreConfigured(): void
     {
         $configuration = $this->createConfiguration([], [], []);

@@ -222,12 +222,15 @@ These are the values of the templates, not defaults:
   `vendor/` are relative to the vendor directory, like the scan paths. `Tests/` excludes
   `<project root>/Tests` only, not `Tests/` folders inside packages. To exclude
   those, use a pattern such as `packages/*/Tests/`.
-- Entries with `*`, `?` or `[` are fnmatch patterns; other entries are skipped
-  if they do not exist.
+- Entries with `*`, `?`, `[` or `{` are expanded like glob entries in
+  `paths.scan`: `*` and `?` do not cross `/`, so `packages/*/Tests` excludes
+  `packages/a/Tests` (with everything below it), but not
+  `packages/a/Classes/Tests`. Other entries are skipped if they do not exist.
 - `paths.exclude` is combined with the default exclude paths, and
   `tools.<tool>.paths.exclude` is added for that tool.
-- An entry that contains a scan path is ignored for that run, so the default
-  `vendor/` does not remove an explicitly scanned `vendor/cpsit/*`.
+- An entry, or a path matched by a glob entry, that contains a scan path is
+  ignored for that run, so neither the default `vendor/` nor `vendor/*` removes
+  an explicitly scanned `vendor/cpsit/*`.
 - qt hands the exclusions to each tool: Rector, Fractor and PHP CS Fixer get them
   through the environment variable `QT_EXCLUDE_PATHS` (read by the shipped
   configurations), PHPStan through `excludePaths` in a temporary configuration,

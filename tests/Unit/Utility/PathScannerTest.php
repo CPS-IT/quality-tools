@@ -110,9 +110,9 @@ final class PathScannerTest extends TestCase
     {
         mkdir($this->tempDir . '/packages/a', 0o777, true);
 
-        $patterns = ['packages/*/', 'missing/*/', 'missing-directory/', 'src/**/*.php', '!packages/b/*'];
+        $patterns = ['packages/*/', 'missing/*/', 'missing-directory/', 'src/**/*.php', 'packages/{b,c}', '!packages/b/*'];
 
-        self::assertSame(['missing/*/', 'src/**/*.php'], $this->scanner->getUnmatchedPatterns($patterns));
+        self::assertSame(['missing/*/', 'src/**/*.php', 'packages/{b,c}'], $this->scanner->getUnmatchedPatterns($patterns));
     }
 
     public function testGetUnmatchedPatternsIsEmptyWhenEveryGlobMatches(): void

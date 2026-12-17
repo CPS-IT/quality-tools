@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cpsit\QualityTools\Service;
 
 use Cpsit\QualityTools\Exception\VendorDirectoryNotFoundException;
+use Cpsit\QualityTools\Utility\GlobPattern;
 use Cpsit\QualityTools\Utility\PathScanner;
 use Cpsit\QualityTools\Utility\VendorDirectoryDetector;
 
@@ -98,13 +99,14 @@ final class PathResolutionService
     }
 
     /**
-     * Get the exclude paths for a tool as absolute paths or absolute fnmatch patterns.
+     * Get the exclude paths for a tool as absolute, existing paths.
      *
      * Combines the global paths.exclude with tools.<tool>.paths.exclude. Entries are
      * relative to the project root. Literal entries are kept only if they exist; entries
-     * containing glob characters are kept as patterns. An entry that contains one of the
-     * given scan paths is dropped, so that an explicitly scanned path (e.g. vendor/cpsit/*)
-     * is not excluded by a broader default (e.g. vendor/).
+     * containing glob characters are expanded with glob(), like scan entries, so "*" does
+     * not cross "/". A path that contains one of the given scan paths is dropped, so that
+     * an explicitly scanned path (e.g. vendor/cpsit/*) is not excluded by a broader entry
+     * (e.g. vendor/ or vendor/*).
      *
      * @param list<string> $scanPaths Absolute paths the tool is run on
      *
@@ -124,16 +126,15 @@ final class PathResolutionService
                 continue;
             }
 
-            $absolute = $this->toAbsoluteExcludeEntry($entry, $root, $vendorPath);
+            $candidates = GlobPattern::isPattern($entry)
+                ? GlobPattern::expand($this->toAbsoluteExcludeEntry($entry, GlobPattern::escape($root), $vendorPath !== null ? GlobPattern::escape($vendorPath) : null))
+                : [$this->toAbsoluteExcludeEntry($entry, $root, $vendorPath)];
 
-            if (strpbrk($entry, '*?[') !== false) {
-                $resolved[] = $absolute;
-                continue;
-            }
-
-            $realPath = realpath($absolute);
-            if ($realPath !== false && !$this->containsAnyPath($realPath, $scanPaths)) {
-                $resolved[] = $realPath;
+            foreach ($candidates as $candidate) {
+                $realPath = realpath($candidate);
+                if ($realPath !== false && !$this->containsAnyPath($realPath, $scanPaths)) {
+                    $resolved[] = $realPath;
+                }
             }
         }
 
@@ -143,6 +144,8 @@ final class PathResolutionService
     /**
      * Entries starting with vendor/ are resolved in the detected vendor
      * directory, like the scan paths; all others relative to the project root.
+     * For a pattern, the caller passes root and vendor path with escaped glob
+     * characters.
      */
     private function toAbsoluteExcludeEntry(string $entry, string $root, ?string $vendorPath): string
     {

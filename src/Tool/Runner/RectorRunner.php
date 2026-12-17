@@ -85,7 +85,11 @@ final readonly class RectorRunner implements ToolRunnerInterface
 
         $environment = $_SERVER;
         $environment[PhpVersionTarget::ENVIRONMENT_VARIABLE] = $this->resolvePhpVersion($projectRoot);
-        $environment[ExcludePaths::ENVIRONMENT_VARIABLE] = $this->resolveExcludePaths($projectRoot, $targetPaths);
+        $environment[ExcludePaths::ENVIRONMENT_VARIABLE] = ExcludePaths::environmentValueForTool(
+            $this->configLoader->load($projectRoot),
+            ToolName::Rector->value,
+            $targetPaths,
+        );
 
         $exitCode = $this->processExecutor->executeWithCollector(
             $command,
@@ -170,16 +174,5 @@ final readonly class RectorRunner implements ToolRunnerInterface
         $paths = ScanPathGuard::resolvePaths($this->configLoader->load($projectRoot), ToolName::Rector->value);
 
         return $paths !== [] ? $paths : [$projectRoot];
-    }
-
-    /**
-     * @param list<string> $targetPaths
-     */
-    private function resolveExcludePaths(string $projectRoot, array $targetPaths): string
-    {
-        return ExcludePaths::toEnvironmentValue(
-            $this->configLoader->load($projectRoot)
-                ->getResolvedExcludePathsForTool(ToolName::Rector->value, $targetPaths),
-        );
     }
 }

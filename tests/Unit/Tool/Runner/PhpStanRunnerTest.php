@@ -346,7 +346,7 @@ final class PhpStanRunnerTest extends TestCase
             ->willReturn(['/project/packages']);
         $this->configuration->method('getResolvedExcludePathsForTool')
             ->with('phpstan', ['/project/packages'])
-            ->willReturn(['/project/packages/legacy', '/project/packages/*/Tests']);
+            ->willReturn(['/project/packages/legacy', '/project/packages/a/Tests']);
 
         $capturedContent = null;
         $capturedCommand = null;
@@ -367,7 +367,7 @@ final class PhpStanRunnerTest extends TestCase
         self::assertIsString($capturedContent);
         self::assertStringContainsString("    paths!:\n        - '/project/packages'\n", $capturedContent);
         self::assertStringContainsString(
-            "    excludePaths:\n        analyse:\n            - '/project/packages/legacy'\n            - '/project/packages/*/Tests'\n",
+            "    excludePaths:\n        analyse:\n            - '/project/packages/legacy'\n            - '/project/packages/a/Tests'\n",
             $capturedContent,
         );
         self::assertNotContains('/project/packages', $capturedCommand ?? []);
@@ -398,6 +398,37 @@ final class PhpStanRunnerTest extends TestCase
         // NEON strings in single quotes keep " #" as part of the path; "%%" is a literal "%" for PHPStan
         self::assertStringContainsString(
             "    paths!:\n        - '/project/we #ird'\n        - '/project/it''s %%x%%'\n",
+            $capturedContent,
+        );
+    }
+
+    #[Test]
+    public function runWritesExcludePathsWithGlobCharactersAsLiteralPatterns(): void
+    {
+        $this->configuration->method('getResolvedPathsForTool')
+            ->with('phpstan')
+            ->willReturn(['/pro[j]/packages']);
+        $this->configuration->method('getResolvedExcludePathsForTool')
+            ->willReturn(['/pro[j]/packages/a/Tests', '/project/packages/legacy']);
+
+        $capturedContent = null;
+        $executor = new ProcessExecutor(function (array $command) use (&$capturedContent): Process {
+            foreach ($command as $arg) {
+                if (str_starts_with($arg, '--configuration=')) {
+                    $capturedContent = file_get_contents(substr($arg, \strlen('--configuration=')));
+                }
+            }
+
+            return $this->createMockProcess(0);
+        });
+
+        $runner = new PhpStanRunner($executor, $this->projectEnv, $this->configLoader);
+        $runner->run(new ToolRunRequest('phpstan', dryRun: false), new BufferingOutputCollector());
+
+        self::assertIsString($capturedContent);
+        // PHPStan reads "[" as pattern; "[[]" matches it literally, other paths stay unchanged
+        self::assertStringContainsString(
+            "        analyse:\n            - '/pro[[]j]/packages/a/Tests'\n            - '/project/packages/legacy'\n",
             $capturedContent,
         );
     }

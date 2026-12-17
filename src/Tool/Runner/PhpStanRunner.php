@@ -27,6 +27,9 @@ final class PhpStanRunner implements ToolRunnerInterface
     private const string TEMPORARY_FILE_PREFIX = 'phpstan_';
     private const string TEMPORARY_FILE_SUFFIX = '.neon';
 
+    /** fnmatch bracket expressions for characters that PHPStan would read as pattern */
+    private const array FNMATCH_LITERALS = ['[' => '[[]', '*' => '[*]', '?' => '[?]'];
+
     /**
      * parameters.paths read from a PHPStan configuration, keyed by config path
      * and project root, so describe() and run() start "dump-parameters" once.
@@ -296,7 +299,7 @@ final class PhpStanRunner implements ToolRunnerInterface
         }
 
         if ($excludePaths !== []) {
-            $content .= "    excludePaths:\n        analyse:\n" . $this->formatNeonList($excludePaths, 12);
+            $content .= "    excludePaths:\n        analyse:\n" . $this->formatNeonList(array_map($this->toLiteralExcludePath(...), $excludePaths), 12);
         }
 
         return $this->writeTemporaryFile($content);
@@ -340,6 +343,21 @@ final class PhpStanRunner implements ToolRunnerInterface
      * "[" or ":" as part of the path, and "%%" stops PHPStan from reading
      * "%name%" as a parameter.
      */
+    /**
+     * PHPStan reads an exclude path with "*", "?", "[" or "]" as fnmatch pattern and
+     * turns backslashes into "/", so these characters are written as bracket
+     * expressions that match them literally. A pattern that matches a directory
+     * also excludes the files in it.
+     */
+    private function toLiteralExcludePath(string $path): string
+    {
+        if (preg_match('~[*?[\]]~', $path) !== 1) {
+            return $path;
+        }
+
+        return strtr($path, self::FNMATCH_LITERALS);
+    }
+
     private function toNeonString(string $value): string
     {
         return "'" . str_replace(["'", '%'], ["''", '%%'], $value) . "'";
