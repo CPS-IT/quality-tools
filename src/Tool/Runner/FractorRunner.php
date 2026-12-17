@@ -100,6 +100,7 @@ final readonly class FractorRunner implements ToolRunnerInterface
             $projectRoot,
             $environment,
             $collector,
+            ProcessExecutor::timeoutFor($request->dryRun),
         );
 
         return new ToolRunResult($exitCode);

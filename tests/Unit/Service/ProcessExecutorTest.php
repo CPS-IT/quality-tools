@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cpsit\QualityTools\Tests\Unit\Service;
 
+use Cpsit\QualityTools\Exception\ProcessException;
 use Cpsit\QualityTools\Messaging\BufferingOutputCollector;
 use Cpsit\QualityTools\Service\ProcessExecutor;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -127,6 +128,60 @@ final class ProcessExecutorTest extends TestCase
 
         self::assertInstanceOf(Process::class, $process);
         self::assertSame(300.0, $process->getTimeout());
+    }
+
+    #[Test]
+    public function executeWithCollectorRunsWithoutTimeoutWhenNullIsGiven(): void
+    {
+        $process = null;
+        $factory = static function (array $command, string $cwd, array $env) use (&$process): Process {
+            $process = new Process($command, $cwd, $env);
+
+            return $process;
+        };
+
+        $executor = new ProcessExecutor($factory);
+        $executor->executeWithCollector(['echo', 'test'], '/tmp', [], new BufferingOutputCollector(), null);
+
+        self::assertInstanceOf(Process::class, $process);
+        self::assertNull($process->getTimeout());
+    }
+
+    #[Test]
+    public function timeoutForAppliesOnlyToDryRuns(): void
+    {
+        self::assertSame(ProcessExecutor::PROCESS_TIMEOUT_SECONDS, ProcessExecutor::timeoutFor(true));
+        self::assertNull(ProcessExecutor::timeoutFor(false));
+    }
+
+    #[Test]
+    public function executeWithCollectorThrowsProcessExceptionOnTimeout(): void
+    {
+        $process = $this->createMock(Process::class);
+        $process->method('run')->willThrowException(
+            new ProcessTimedOutException($process, ProcessTimedOutException::TYPE_GENERAL),
+        );
+        $executor = new ProcessExecutor(static fn (): Process => $process);
+
+        try {
+            $executor->executeWithCollector(['/project/vendor/bin/phpstan', 'analyse'], '/tmp', [], new BufferingOutputCollector());
+            self::fail('Expected a ProcessException');
+        } catch (ProcessException $exception) {
+            self::assertSame(ProcessException::ERROR_PROCESS_TIMEOUT, $exception->getCode());
+            self::assertSame(
+                'phpstan was stopped after 300 seconds, the process timeout of qt for analysis runs',
+                $exception->getMessage(),
+            );
+            self::assertInstanceOf(ProcessTimedOutException::class, $exception->getPrevious());
+        }
+    }
+
+    #[Test]
+    public function executeAndCaptureReturnsNullWhenProcessCannotBeStarted(): void
+    {
+        $executor = new ProcessExecutor();
+
+        self::assertNull($executor->executeAndCapture(['echo', 'test'], '/nonexistent-' . uniqid('', true), []));
     }
 
     #[Test]

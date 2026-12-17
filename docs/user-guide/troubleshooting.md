@@ -150,16 +150,20 @@ is calculated and which overrides exist.
 
 **Error:**
 ```
-The process "..." exceeded the timeout of 300 seconds.
+Process Error (2002): phpstan was stopped after 300 seconds, the process timeout of qt for analysis runs
 ```
 
-qt stops a tool after 300 seconds. The PHP setting `max_execution_time` does
-not change this limit.
+qt stops a tool in a `lint:*` command after 300 seconds. `fix:*` commands have
+no timeout, so a tool is not stopped while it writes files. The PHP setting
+`max_execution_time` does not change this limit.
 
 **Solutions:**
 ```bash
 # Analyze smaller parts of the project
 vendor/bin/qt lint:phpstan --path=packages/my_extension
+
+# Or run the tool directly, without timeout
+vendor/bin/phpstan analyse -c vendor/cpsit/quality-tools/config/phpstan.neon
 ```
 
 ## Debugging Techniques

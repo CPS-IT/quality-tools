@@ -88,6 +88,7 @@ final readonly class ComposerNormalizeRunner implements ToolRunnerInterface
                 $projectRoot,
                 $_SERVER,
                 $collector,
+                ProcessExecutor::timeoutFor($request->dryRun),
             );
 
             if ($exitCode !== 0) {
