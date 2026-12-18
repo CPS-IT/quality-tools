@@ -133,6 +133,7 @@ services:
       $projectEnv: '@Cpsit\QualityTools\Service\ProjectEnvironment'
       $configLoader: '@Cpsit\QualityTools\Configuration\ConfigurationLoader'
       $memoryOptimizer: '@Cpsit\QualityTools\Service\MemoryOptimizer'
+      $scanPathService: '@Cpsit\QualityTools\Service\ScanPathService'
     public: true
 
   Cpsit\QualityTools\Tool\Runner\PhpCsFixerRunner:
@@ -141,6 +142,7 @@ services:
       $projectEnv: '@Cpsit\QualityTools\Service\ProjectEnvironment'
       $configLoader: '@Cpsit\QualityTools\Configuration\ConfigurationLoader'
       $memoryOptimizer: '@Cpsit\QualityTools\Service\MemoryOptimizer'
+      $scanPathService: '@Cpsit\QualityTools\Service\ScanPathService'
     public: true
 
   Cpsit\QualityTools\Tool\Runner\FractorRunner:
@@ -149,6 +151,7 @@ services:
       $projectEnv: '@Cpsit\QualityTools\Service\ProjectEnvironment'
       $configLoader: '@Cpsit\QualityTools\Configuration\ConfigurationLoader'
       $memoryOptimizer: '@Cpsit\QualityTools\Service\MemoryOptimizer'
+      $scanPathService: '@Cpsit\QualityTools\Service\ScanPathService'
     public: true
 
   Cpsit\QualityTools\Tool\Runner\TypoScriptLintRunner:
@@ -156,6 +159,8 @@ services:
       $processExecutor: '@Cpsit\QualityTools\Service\ProcessExecutor'
       $projectEnv: '@Cpsit\QualityTools\Service\ProjectEnvironment'
       $configLoader: '@Cpsit\QualityTools\Configuration\ConfigurationLoader'
+      $scanPathService: '@Cpsit\QualityTools\Service\ScanPathService'
+      $toolConfigFileReader: '@Cpsit\QualityTools\Service\ToolConfigFileReader'
     public: true
 
   Cpsit\QualityTools\Tool\Runner\ComposerNormalizeRunner:
@@ -163,6 +168,7 @@ services:
       $processExecutor: '@Cpsit\QualityTools\Service\ProcessExecutor'
       $projectEnv: '@Cpsit\QualityTools\Service\ProjectEnvironment'
       $configLoader: '@Cpsit\QualityTools\Configuration\ConfigurationLoader'
+      $scanPathService: '@Cpsit\QualityTools\Service\ScanPathService'
     public: true
 
   Cpsit\QualityTools\Tool\Runner\PhpStanRunner:
@@ -171,6 +177,8 @@ services:
       $projectEnv: '@Cpsit\QualityTools\Service\ProjectEnvironment'
       $configLoader: '@Cpsit\QualityTools\Configuration\ConfigurationLoader'
       $memoryOptimizer: '@Cpsit\QualityTools\Service\MemoryOptimizer'
+      $scanPathService: '@Cpsit\QualityTools\Service\ScanPathService'
+      $toolConfigFileReader: '@Cpsit\QualityTools\Service\ToolConfigFileReader'
     public: true
 
   Cpsit\QualityTools\Tool\Runner\ToolRunnerRegistry:

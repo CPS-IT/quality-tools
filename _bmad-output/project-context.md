@@ -229,6 +229,10 @@ A feature or bugfix is not done until:
 - Do NOT use `$_ENV`, `getenv()`, or `putenv()` directly in business logic.
   Environment variable handling goes through `EnvironmentVariableInterpolationTrait`
   or `ProjectEnvironment`.
+  Exception: `Tool\ExcludePaths` and `Tool\PhpVersionTarget` read `$_SERVER`, because
+  they run inside the tool processes, loaded by the shipped tool configurations (ADR-0012).
+- Do NOT read tool configuration files (phpstan.neon, typoscript-lint.yml) in runners.
+  Use `ToolConfigFileReader`; scan paths and their warnings come from `ScanPathService`.
 
 ### Security Rules (see ADRs 0001-0004)
 

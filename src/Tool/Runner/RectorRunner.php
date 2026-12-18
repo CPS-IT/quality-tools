@@ -10,6 +10,7 @@ use Cpsit\QualityTools\Messaging\OutputCollectorInterface;
 use Cpsit\QualityTools\Service\MemoryOptimizer;
 use Cpsit\QualityTools\Service\ProcessExecutor;
 use Cpsit\QualityTools\Service\ProjectEnvironment;
+use Cpsit\QualityTools\Service\ScanPathService;
 use Cpsit\QualityTools\Tool\ExcludePaths;
 use Cpsit\QualityTools\Tool\PhpVersionTarget;
 use Cpsit\QualityTools\Tool\Runner\DTO\ToolRunDescription;
@@ -21,12 +22,16 @@ final readonly class RectorRunner implements ToolRunnerInterface
 {
     private const string DEFAULT_CONFIG_FILE = 'rector.php';
 
+    private ScanPathService $scanPathService;
+
     public function __construct(
         private ProcessExecutor $processExecutor,
         private ProjectEnvironment $projectEnv,
         private ConfigurationLoaderInterface $configLoader,
         private ?MemoryOptimizer $memoryOptimizer = null,
+        ?ScanPathService $scanPathService = null,
     ) {
+        $this->scanPathService = $scanPathService ?? new ScanPathService($configLoader);
     }
 
     public function supportedTools(): array
@@ -56,7 +61,7 @@ final readonly class RectorRunner implements ToolRunnerInterface
             targetPaths: $targetPaths,
             metrics: $metrics,
             memoryLimit: $memoryLimit,
-            warnings: ScanPathWarnings::collect($this->configLoader, $projectRoot, $request),
+            warnings: $this->scanPathService->collectWarnings($request, $projectRoot),
         );
     }
 
@@ -168,11 +173,7 @@ final readonly class RectorRunner implements ToolRunnerInterface
      */
     private function resolveTargetPaths(ToolRunRequest $request, string $projectRoot): array
     {
-        if ($request->pathOverride !== null) {
-            return [$request->pathOverride];
-        }
-
-        $paths = ScanPathGuard::resolvePaths($this->configLoader->load($projectRoot), ToolName::Rector->value);
+        $paths = $this->scanPathService->resolveTargetPaths($request, $projectRoot);
 
         return $paths !== [] ? $paths : [$projectRoot];
     }

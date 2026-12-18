@@ -9,6 +9,7 @@ use Cpsit\QualityTools\Messaging\Message;
 use Cpsit\QualityTools\Messaging\OutputCollectorInterface;
 use Cpsit\QualityTools\Service\ProcessExecutor;
 use Cpsit\QualityTools\Service\ProjectEnvironment;
+use Cpsit\QualityTools\Service\ScanPathService;
 use Cpsit\QualityTools\Tool\ExcludePaths;
 use Cpsit\QualityTools\Tool\Runner\DTO\ToolRunDescription;
 use Cpsit\QualityTools\Tool\Runner\DTO\ToolRunRequest;
@@ -22,11 +23,15 @@ final readonly class ComposerNormalizeRunner implements ToolRunnerInterface
     /** Directories that never contain project-owned composer.json files */
     private const array SKIPPED_DIRECTORIES = ['vendor', 'node_modules'];
 
+    private ScanPathService $scanPathService;
+
     public function __construct(
         private ProcessExecutor $processExecutor,
         private ProjectEnvironment $projectEnv,
         private ConfigurationLoaderInterface $configLoader,
+        ?ScanPathService $scanPathService = null,
     ) {
+        $this->scanPathService = $scanPathService ?? new ScanPathService($configLoader);
     }
 
     public function supportedTools(): array
@@ -45,7 +50,7 @@ final readonly class ComposerNormalizeRunner implements ToolRunnerInterface
             targetPaths: $targetPaths,
             metrics: null,
             memoryLimit: null,
-            warnings: ScanPathWarnings::collect($this->configLoader, $projectRoot, $request),
+            warnings: $this->scanPathService->collectWarnings($request, $projectRoot),
         );
     }
 
@@ -110,13 +115,7 @@ final readonly class ComposerNormalizeRunner implements ToolRunnerInterface
      */
     private function resolveTargetPaths(ToolRunRequest $request, string $projectRoot): array
     {
-        if ($request->pathOverride !== null) {
-            return [$request->pathOverride];
-        }
-
-        $configuration = $this->configLoader->load($projectRoot);
-
-        return ScanPathGuard::resolvePaths($configuration, ToolName::ComposerNormalize->value);
+        return $this->scanPathService->resolveTargetPaths($request, $projectRoot);
     }
 
     /**
