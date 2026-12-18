@@ -37,6 +37,8 @@ We will resolve exclude entries once in qt and hand them to each tool in the for
   `packages/*/Tests`. (Amended by GL#80; before, patterns were passed on as fnmatch patterns, and each
   tool matched them in its own way: PHP CS Fixer and PHPStan matched across `/`, Rector did not
   exclude the files below a matched directory, and TypoScript Lint expanded them with `glob()`.)
+- Entries starting with `vendor/` are resolved in the detected vendor directory, also if
+  composer.json sets another `vendor-dir`, the same way as scan entries.
 - The global `paths.exclude` and the tool-level `tools.<tool>.paths.exclude` are combined.
 - Rector, Fractor and PHP CS Fixer receive the list in the environment variable `QT_EXCLUDE_PATHS`
   (JSON). The shipped configurations read it through `Cpsit\QualityTools\Tool\ExcludePaths`.
@@ -73,7 +75,6 @@ We will resolve exclude entries once in qt and hand them to each tool in the for
   unless they read `ExcludePaths::fromEnvironment()`.
 - The default `Tests/` exclusion still only covers `<project root>/Tests`, which may not be what
   users expect from the name.
-
 - Glob entries are expanded when the command starts; a directory created during the run is not
   excluded. A long expansion is passed in full to every tool.
 

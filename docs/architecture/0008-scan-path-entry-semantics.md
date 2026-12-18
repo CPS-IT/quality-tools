@@ -89,6 +89,11 @@ questions in GL#52.
 - Not chosen; a warning keeps the run going while showing the problem. The run
   stops only when no configured entry resolves at all (see Decision).
 
+### Alternative 3: Change the working directory instead of escaping the root
+- Running `glob()` with the project root as working directory avoids escaping,
+  but changes global process state and would affect other code.
+- Not chosen.
+
 ### Alternative 4: Stop whenever no scan path resolves, including the defaults
 - Consistent, but a project without `packages/` that relies on the defaults
   would fail without any configuration change.
@@ -100,15 +105,11 @@ questions in GL#52.
   added.
 - Not chosen.
 
-### Alternative 3: Change the working directory instead of escaping the root
-- Running `glob()` with the project root as working directory avoids escaping,
-  but changes global process state and would affect other code.
-- Not chosen.
-
 ## References
 
 - GL#52: Glob patterns in tool-level paths.scan resolve to no directory
 - GL#45: paths.scan replaces the default scan paths
 - GL#51: check of the user documentation against the actual behaviour
-- `src/Utility/PathScanner.php`, `src/Tool/Runner/ScanPathWarnings.php`,
-  `src/Tool/Runner/ScanPathGuard.php`
+- `src/Utility/PathScanner.php`, `src/Service/ScanPathService.php` (warnings and
+  the stop for unresolved user scan paths; before GL#84 `ScanPathWarnings` and
+  `ScanPathGuard` in `src/Tool/Runner/`)
