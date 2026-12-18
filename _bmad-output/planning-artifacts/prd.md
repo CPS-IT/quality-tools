@@ -16,7 +16,7 @@ stepsCompleted:
   - step-12-complete
 workflowStatus: complete
 completedAt: 2026-04-22
-lastEdited: 2026-04-22
+lastEdited: 2026-12-18
 editHistory:
   - date: 2026-04-22
     changes: >
@@ -30,6 +30,12 @@ editHistory:
     changes: >
       Leakage cleanup: FR30 GitLab replaced with generic issue tracker,
       NFR12 vfsStream replaced with virtual filesystem abstraction.
+  - date: 2026-12-18
+    changes: >
+      Correct Course (sprint-change-proposal-2026-12-18): FR11 scan paths
+      replace the defaults (ADR-0007, ADR-0008), FR14 7-level hierarchy
+      (ADR-0010), runtime matrix (Symfony ^7.4 || ^8.0, TYPO3 v14 default),
+      current state 14.0.1.
 classification:
   projectType: developer_tool
   domain: general
@@ -206,7 +212,7 @@ After every CI pipeline run, a pipeline job collects the JSON report generated b
 
 ### Current State
 
-`cpsit/quality-tools` v0.2.0 is the delivered MVP: 10 tool commands, a unified YAML configuration system, security-hardened path resolution, and 96.91% test coverage. The current development focus is consolidation and expansion — completing the configuration iteration, resolving known defects, and building the reporting pipeline that enables the dashboard and CI quality gateway.
+`cpsit/quality-tools` 14.0.1 is the current release (MVP delivered at v0.2.0: 10 tool commands, a unified YAML configuration system, security-hardened path resolution, and 96.91% test coverage). Release 14.1.0 collects the defect fixes of Epic 2 (milestone 2) and requires the TYPO3 version support matrix (GL#16); open configuration decisions follow in 14.2.0. The current development focus is consolidation and expansion -- completing the configuration iteration, resolving known defects, and building the reporting pipeline that enables the dashboard and CI quality gateway.
 
 **Maintainer:** 1 developer (package maintainer role); contributions from the team as needed.
 
@@ -290,12 +296,12 @@ The following are explicitly excluded from all phases unless a separate decision
 
 | Requirement | Value |
 |---|---|
-| PHP | ^8.3 (current target); ^8.2 supported for TYPO3 v13 compatibility |
-| Framework | Symfony Console / DI / Process / Filesystem ^6.0 or ^7.0 |
+| PHP | ^8.3 |
+| Framework | Symfony Console / DI / Process / Filesystem / Yaml / Config ^7.4 or ^8.0 |
 | Package manager | Composer (sole distribution channel) |
 | Binary | `vendor/bin/qt` (per-project installation) |
-| TYPO3 target (current) | v13.4 (LTS) — actively supported |
-| TYPO3 target (new stable) | v14.3 — released 2026-04-21; adoption overdue, high priority |
+| TYPO3 target (current) | v14.3 -- default rule sets (quality-tools 14.x) |
+| TYPO3 target (LTS) | v13.4 -- rule sets via `tools.rector.level` / `tools.fractor.level: typo3-13`; bug fixes on the `13.x` support branch (ADR-0006) |
 | TYPO3 target (older) | v12 (old stable), v11/v10 (ELTS) — bug fixes only |
 
 ### Installation Methods
@@ -348,10 +354,10 @@ No public plugin or extension API. New tool integrations are added by the packag
 - FR08: A developer can generate a starter `.quality-tools.yaml` configuration file using `qt config:init`.
 - FR09: A developer can validate their `.quality-tools.yaml` against the defined schema using `qt config:validate`, receiving error messages that identify the failing field, the invalid value, and the expected format for any violations.
 - FR10: A developer can inspect the fully resolved configuration (including all defaults and overrides) using `qt config:show`.
-- FR11: A developer can configure additional scan paths beyond the standard project structure in `.quality-tools.yaml`.
+- FR11: A developer can configure the scan paths in `.quality-tools.yaml`; configured paths replace the default scan paths (directories, glob entries and vendor namespace entries, ADR-0008) and can be narrowed with exclude paths (ADR-0007).
 - FR12: A developer can define tool-specific configuration overrides (config file path, scan paths, enabled state) per tool in `.quality-tools.yaml`.
 - FR13: A developer can configure whether warnings cause a non-zero exit code globally and per tool in `.quality-tools.yaml`.
-- FR14: The configuration system resolves an 8-level precedence hierarchy — from highest to lowest: CLI arguments, project root config, config directory config, tool-specific project config, tool-specific config directory, package config, global user config (~/.quality-tools.yaml), package defaults — ensuring local and CI invocations produce identical results when given the same inputs. (Journey 3)
+- FR14: The configuration system resolves a 7-level precedence hierarchy -- from highest to lowest: CLI arguments, project root config, config directory config, tool-specific project config, tool-specific config directory, global user config (~/.quality-tools.yaml), package defaults -- ensuring local and CI invocations produce identical results when given the same inputs. The package-level configuration source was removed (ADR-0010). (Journey 3)
 - FR15: The configuration schema prevents directory traversal and system path injection in all path-accepting fields.
 
 ### CI/CD Integration

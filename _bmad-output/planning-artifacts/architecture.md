@@ -19,6 +19,20 @@ inputDocuments:
   - docs/architecture/0003-code-duplication-elimination-through-refactoring.md
   - docs/architecture/0004-inheritance-based-security-propagation.md
   - docs/architecture/0005-simplified-command-architecture.md
+  - docs/architecture/0006-typo3-aligned-trunk-based-versioning.md
+  - docs/architecture/0007-apply-exclude-paths-per-tool.md
+  - docs/architecture/0008-scan-path-entry-semantics.md
+  - docs/architecture/0009-process-timeout-for-analysis-runs-only.md
+  - docs/architecture/0010-remove-package-level-configuration-source.md
+  - docs/architecture/0011-deprecate-path-options-without-effect.md
+  - docs/architecture/0012-environment-variables-for-shipped-tool-configurations.md
+lastEdited: '2026-12-18'
+editHistory:
+  - date: '2026-12-18'
+    changes: >
+      Correct Course (sprint-change-proposal-2026-12-18): stack versions,
+      ADR-0006 to ADR-0012 in configuration and runner rules, triage done,
+      on-demand support branches, NFR02 caching claim corrected, test stack.
 workflowType: 'architecture'
 project_name: 'quality-tools'
 user_name: 'QT Team'
@@ -81,7 +95,7 @@ The 41 FRs fall into seven clusters with distinct architectural implications:
 
 ### Technical Constraints & Dependencies
 
-- PHP ^8.3; Symfony Console/DI/Process/Filesystem ^6.0 || ^7.0
+- PHP ^8.3; Symfony Console/DI/Process/Filesystem/Yaml/Config ^7.4 || ^8.0
 - Composer-only distribution; binary at vendor/bin/qt; no global install yet
 - Existing architecture: thin commands -> ToolRunRequest DTO -> ToolRunnerInterface runners
   -> OutputCollectorInterface for live output
@@ -125,23 +139,27 @@ This is a brownfield project; the technical foundation is established at v0.2.0.
 - Composer as sole distribution channel; binary at vendor/bin/qt
 
 **Framework:**
-- Symfony Console ^6.0 || ^7.0 -- command registration, input/output, help text
-- Symfony DI ^6.0 || ^7.0 -- pure constructor injection, service tagging, parameterized services
-- Symfony Process ^6.0 || ^7.0 -- subprocess execution via array-form arguments
-- Symfony Filesystem ^6.0 || ^7.0 -- filesystem abstraction
+- Symfony Console ^7.4 || ^8.0 -- command registration, input/output, help text
+- Symfony DI ^7.4 || ^8.0 -- pure constructor injection, service tagging, parameterized services
+- Symfony Process ^7.4 || ^8.0 -- subprocess execution via array-form arguments
+- Symfony Filesystem ^7.4 || ^8.0 -- filesystem abstraction
 
 **Bundled Quality Tools (managed, not extended):**
-- PHPStan ^2.1 (level 6, 1G memory limit)
-- PHP CS Fixer ^3.45 (TYPO3 preset)
-- Rector / ssch/typo3-rector ^3.5 (PHP 8.3 + TYPO3 13 target)
-- Fractor / a9f/typo3-fractor ~0.5.1 (TypoScript modernization)
-- EditorConfig CLI / armin/editorconfig-cli ^2.1
-- Composer Normalize / ergebnis/composer-normalize ^2.47
+- PHPStan ^2.2 (qt passes level and memory limit only when configured, GL#56, GL#83;
+  this repository's own `composer sca:php` uses level 6 and 1G)
+- PHP CS Fixer ^3.95 (TYPO3 preset)
+- Rector / ssch/typo3-rector ^3.15 (TYPO3 14 by default, TYPO3 13 via `tools.rector.level`;
+  PHP version from `project.php_version`)
+- Fractor / a9f/typo3-fractor ^1.1 (TYPO3 14 by default, TYPO3 13 via `tools.fractor.level`)
+- EditorConfig CLI / armin/editorconfig-cli ^2.2
+- Composer Normalize / ergebnis/composer-normalize ^2.52
 - TypoScript Lint / helmich/typo3-typoscript-lint ^3.3
 
 **Testing:**
-- PHPUnit ^11.0; vfsStream ^1.6 for filesystem mocking in unit tests
-- Two suites: Unit (isolated, vfsStream) and Integration (real filesystem/process)
+- PHPUnit ^11.0
+- Two suites: Unit (no tool processes; real temporary directories where filesystem
+  behaviour matters, because glob() and realpath() do not work on vfsStream) and
+  Integration (real filesystem/process)
 
 ### Architectural Decisions Already Made
 
@@ -161,6 +179,9 @@ The following decisions are fixed and must not be revisited without an ADR:
 **Runner layer:**
 - One runner per tool, implementing ToolRunnerInterface.
 - No inheritance between runners; shared behavior via injected services.
+- Scan paths and their warnings come from the injected ScanPathService; PHPStan and
+  TypoScript Lint configuration files are read through ToolConfigFileReader.
+- Process timeout: lint runs 300 s, fix runs no timeout (ADR-0009).
 - OutputCollectorInterface for live tool output; never OutputInterface directly in runners.
 - ToolRunRequest is the sole input to runners; immutable.
 
@@ -172,6 +193,16 @@ The following decisions are fixed and must not be revisited without an ADR:
 - YAML-based (.quality-tools.yaml); schema in config/schema/ validated by ConfigurationValidator.
 - ConfigurationLoader is the sole resolver; runners do not read config directly.
 - Adding new config keys requires updating the schema and validator.
+- Scan paths: `paths.scan` replaces the default scan paths; entries are directories,
+  glob entries or vendor namespace entries (ADR-0008); a configuration whose user
+  scan paths all resolve to nothing stops with an error.
+- Exclude paths: `paths.exclude` and `tools.<tool>.paths.exclude` are expanded by qt
+  and passed per tool (ADR-0007).
+- Configuration sources: no package-level configuration (ADR-0010).
+- Path options without effect are deprecated with a warning (ADR-0011).
+- Shipped tool configurations read qt's values from environment variables set by the
+  runner (`QT_EXCLUDE_PATHS`, PHP version); `Tool\ExcludePaths` and
+  `Tool\PhpVersionTarget` may read `$_SERVER` (ADR-0012).
 
 **Exception hierarchy:**
 - All exceptions extend QualityToolsException.
@@ -205,7 +236,8 @@ The PRD (Phase 1, Risk Mitigation) identifies unreviewed GitLab board issues as 
 Some open issues may add to Phase 1 scope, reprioritize existing work, or reveal defects that
 affect the decisions documented here.
 
-**Status:** GitLab MCP server configured but not yet available. Triage is pending.
+**Status:** Done (Story 2.1, GL#18). Defects found later are tracked in milestone 2 and
+the milestone "Epic 2 follow-up: Configuration Decisions".
 
 **Constraint:** Before Phase 1 implementation begins, all open GitLab issues must be triaged.
 Any issue that contradicts or extends a decision in this document requires the affected section
@@ -297,9 +329,10 @@ Users targeting a non-default TYPO3 version pass --config to select the versione
 The next-version analysis mode (FR32) is implemented by passing the next-version config
 file without modifying the production config.
 
-Dedicated bugfix branches (release/typo3-13, release/typo3-14) are created only for
-LTS/ELTS maintenance (FR34), not for new-version development. New TYPO3 version support
-always lands on the main branch first.
+Bugfix branches for an older TYPO3 major are cut on demand when a fix is needed
+(e.g. `13.x`); the quality-tools major version follows the TYPO3 major (ADR-0006).
+New TYPO3 version support always lands on the main branch first. The rule set is
+selected with `tools.rector.level` / `tools.fractor.level`.
 
 ---
 
@@ -713,7 +746,8 @@ src/Tool/Runner/DTO/ following the same contracts.
 **Non-Functional Requirements (16/16 covered):**
 
 - NFR01/04: single tool invocation for dual output eliminates overhead
-- NFR02: ConfigurationLoader caching already in place
+- NFR02: not verified; the configuration is loaded several times per command and
+  ConfigurationLoader has no cache (GL#92, Epic 2 follow-up milestone)
 - NFR03: LintAllCommand streams per-runner output; no full buffering
 - NFR05-08: SecurityService at entry points; ProcessExecutor array args; env var trait;
   DisposableTemporaryFile -- all existing
