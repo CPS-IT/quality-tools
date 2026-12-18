@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cpsit\QualityTools\Tests\Unit\Console;
 
+use Cpsit\QualityTools\Console\PackageVersion;
 use Cpsit\QualityTools\Console\QualityToolsApplication;
 use Cpsit\QualityTools\Console\Tagline;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -57,7 +58,7 @@ final class QualityToolsApplicationTest extends TestCase
 
         // Assert
         $this->assertSame('CPSIT Quality Tools', $application->getName());
-        $this->assertSame('1.0.0-dev', $application->getVersion());
+        $this->assertSame((new PackageVersion())->resolve(), $application->getVersion());
         $help = $application->getHelp();
         $this->assertStringStartsWith('qt;) ', $help);
         $taglineText = substr($help, 5);
