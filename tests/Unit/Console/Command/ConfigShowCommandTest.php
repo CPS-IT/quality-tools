@@ -253,7 +253,7 @@ final class ConfigShowCommandTest extends TestCase
               tools:
                 rector:
                   enabled: true
-                  level: "typo3-12"
+                  level: "typo3-14"
                 phpstan:
                   level: 5
                   memory_limit: "512M"

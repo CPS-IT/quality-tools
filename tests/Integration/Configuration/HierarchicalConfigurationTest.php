@@ -214,7 +214,7 @@ final class HierarchicalConfigurationTest extends TestCase
               tools:
                 rector:
                   enabled: true
-                  level: "typo3-12"
+                  level: "typo3-14"
 
                 phpstan:
                   level: 6
@@ -235,7 +235,7 @@ final class HierarchicalConfigurationTest extends TestCase
 
         $rectorConfig = $config->getToolConfig('rector');
         self::assertTrue($rectorConfig['enabled']);
-        self::assertSame('typo3-12', $rectorConfig['level']);
+        self::assertSame('typo3-14', $rectorConfig['level']);
 
         $phpCsFixerConfig = $config->getToolConfig('php-cs-fixer');
         self::assertFalse($phpCsFixerConfig['enabled']);

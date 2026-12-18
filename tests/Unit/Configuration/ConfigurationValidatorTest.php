@@ -150,6 +150,15 @@ final class ConfigurationValidatorTest extends TestCase
         self::assertTrue($result->isValid(), implode(', ', $result->getErrors()));
     }
 
+    public function testValidateRejectsRectorLevelsWithoutShippedConfiguration(): void
+    {
+        foreach (['typo3-11', 'typo3-12', 'typo3-15'] as $level) {
+            $config = ['quality-tools' => ['tools' => ['rector' => ['level' => $level]]]];
+
+            self::assertFalse($this->validator->validateSafe($config)->isValid(), 'Rector level ' . $level);
+        }
+    }
+
     public function testValidateFractorLevels(): void
     {
         foreach (['typo3-13' => true, 'typo3-14' => true, 'typo3-12' => false] as $level => $valid) {
@@ -265,7 +274,7 @@ final class ConfigurationValidatorTest extends TestCase
 
     public function testValidateValidRectorLevels(): void
     {
-        $validLevels = ['typo3-11', 'typo3-12', 'typo3-13'];
+        $validLevels = ['typo3-13', 'typo3-14'];
 
         foreach ($validLevels as $level) {
             $config = [

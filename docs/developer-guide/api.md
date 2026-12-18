@@ -206,7 +206,7 @@ Returns Rector-specific configuration with defaults applied.
 
 **Returns:** array with keys:
 - `enabled` (bool): Whether Rector is enabled
-- `level` (string): Rector level ("typo3-13", "typo3-12", "typo3-11")
+- `level` (string): Rector level ("typo3-13" or "typo3-14", default "typo3-14")
 - `php_version` (string): PHP version for rules
 
 ---

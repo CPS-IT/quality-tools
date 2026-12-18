@@ -356,7 +356,7 @@ final class YamlConfigurationWorkflowTest extends TestCase
                 php_version: "8.4"
               tools:
                 rector:
-                  level: "typo3-12"
+                  level: "typo3-14"
                 phpstan:
                   memory_limit: "2G"
               output:
