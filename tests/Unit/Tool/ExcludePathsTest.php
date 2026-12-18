@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cpsit\QualityTools\Tests\Unit\Tool;
 
 use Cpsit\QualityTools\Configuration\ConfigurationInterface;
+use Cpsit\QualityTools\Tests\Unit\TestHelper;
 use Cpsit\QualityTools\Tool\ExcludePaths;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -14,6 +15,14 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(ExcludePaths::class)]
 final class ExcludePathsTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // The variable may be set in the environment that runs the tests
+        unset($_SERVER[ExcludePaths::ENVIRONMENT_VARIABLE]);
+    }
+
     protected function tearDown(): void
     {
         unset($_SERVER[ExcludePaths::ENVIRONMENT_VARIABLE]);
@@ -116,7 +125,7 @@ final class ExcludePathsTest extends TestCase
                 $result,
             );
         } finally {
-            exec('rm -rf ' . escapeshellarg($root));
+            TestHelper::removeDirectory($root);
         }
     }
 

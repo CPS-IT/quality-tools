@@ -415,7 +415,7 @@ final class PathResolutionServiceTest extends TestCase
                 $result,
             );
         } finally {
-            $this->removeDirectory($projectRoot);
+            TestHelper::removeDirectory($projectRoot);
         }
     }
 
@@ -434,7 +434,7 @@ final class PathResolutionServiceTest extends TestCase
 
             self::assertSame([$root . '/var'], $result);
         } finally {
-            $this->removeDirectory($projectRoot);
+            TestHelper::removeDirectory($projectRoot);
         }
     }
 
@@ -513,7 +513,7 @@ final class PathResolutionServiceTest extends TestCase
             // "*" stops at "/", like in paths.scan: packages/a/Classes/Tests is not excluded
             self::assertSame([$root . '/packages/a/Tests', $root . '/packages/b'], $result);
         } finally {
-            $this->removeDirectory($projectRoot);
+            TestHelper::removeDirectory($projectRoot);
         }
     }
 
@@ -536,9 +536,12 @@ final class PathResolutionServiceTest extends TestCase
 
     public function testGetResolvedExcludePathsForToolEscapesGlobCharactersInProjectRoot(): void
     {
-        $projectRoot = sys_get_temp_dir() . '/qt-exclude-[x]-' . uniqid('', true);
+        $suffix = uniqid('', true);
+        $projectRoot = sys_get_temp_dir() . '/qt-exclude-[x]-' . $suffix;
         mkdir($projectRoot . '/packages/a/Tests', 0o777, true);
-        mkdir($projectRoot . '/x/packages/b/Tests', 0o777, true);
+        // Unescaped, the root pattern "qt-exclude-[x]-..." matches this sibling, not itself
+        $decoy = sys_get_temp_dir() . '/qt-exclude-x-' . $suffix;
+        mkdir($decoy . '/packages/b/Tests', 0o777, true);
         $data = ['quality-tools' => ['paths' => ['exclude' => ['packages/*/Tests']]]];
 
         try {
@@ -547,7 +550,8 @@ final class PathResolutionServiceTest extends TestCase
 
             self::assertSame([$root . '/packages/a/Tests'], $result);
         } finally {
-            $this->removeDirectory($projectRoot);
+            TestHelper::removeDirectory($projectRoot);
+            TestHelper::removeDirectory($decoy);
         }
     }
 
@@ -572,7 +576,7 @@ final class PathResolutionServiceTest extends TestCase
 
     private function removeComposerProject(string $projectRoot): void
     {
-        $this->removeDirectory($projectRoot);
+        TestHelper::removeDirectory($projectRoot);
         VendorDirectoryDetector::clearCache();
     }
 
@@ -587,17 +591,5 @@ final class PathResolutionServiceTest extends TestCase
         }
 
         return $projectRoot;
-    }
-
-    private function removeDirectory(string $directory): void
-    {
-        $iterator = new \RecursiveIteratorIterator(
-            new \RecursiveDirectoryIterator($directory, \FilesystemIterator::SKIP_DOTS),
-            \RecursiveIteratorIterator::CHILD_FIRST,
-        );
-        foreach ($iterator as $item) {
-            $item->isDir() ? rmdir($item->getPathname()) : unlink($item->getPathname());
-        }
-        rmdir($directory);
     }
 }

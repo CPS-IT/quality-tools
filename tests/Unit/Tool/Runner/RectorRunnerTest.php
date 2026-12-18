@@ -11,13 +11,14 @@ use Cpsit\QualityTools\Messaging\BufferingOutputCollector;
 use Cpsit\QualityTools\Service\MemoryOptimizer;
 use Cpsit\QualityTools\Service\ProcessExecutor;
 use Cpsit\QualityTools\Service\ProjectEnvironment;
+use Cpsit\QualityTools\Tests\Support\ProcessTimeoutProvider;
 use Cpsit\QualityTools\Tool\Runner\DTO\ToolRunRequest;
 use Cpsit\QualityTools\Tool\Runner\RectorRunner;
 use Cpsit\QualityTools\Utility\MemoryCalculator;
 use Cpsit\QualityTools\Utility\ProjectAnalyzer;
 use Cpsit\QualityTools\Utility\VendorDirectoryDetector;
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\DataProviderExternal;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Process;
@@ -331,7 +332,7 @@ final class RectorRunnerTest extends TestCase
             ->willReturn(['/project/packages']);
         $this->configuration->method('getResolvedExcludePathsForTool')
             ->with('rector', ['/project/packages'])
-            ->willReturn(['/project/packages/legacy', '/project/packages/*/Tests']);
+            ->willReturn(['/project/packages/legacy', '/project/packages/a/Tests']);
 
         $capturedEnv = [];
         $executor = new ProcessExecutor(function (array $command, string $cwd, array $env) use (&$capturedEnv): Process {
@@ -344,24 +345,13 @@ final class RectorRunnerTest extends TestCase
         $runner->run(new ToolRunRequest('rector', dryRun: true), new BufferingOutputCollector());
 
         self::assertSame(
-            '["/project/packages/legacy","/project/packages/*/Tests"]',
+            '["/project/packages/legacy","/project/packages/a/Tests"]',
             $capturedEnv['QT_EXCLUDE_PATHS'] ?? null,
         );
     }
 
-    /**
-     * @return array<string, array{0: bool, 1: int|null}>
-     */
-    public static function timeoutProvider(): array
-    {
-        return [
-            'lint run' => [true, ProcessExecutor::PROCESS_TIMEOUT_SECONDS],
-            'fix run' => [false, null],
-        ];
-    }
-
     #[Test]
-    #[DataProvider('timeoutProvider')]
+    #[DataProviderExternal(ProcessTimeoutProvider::class, 'timeoutOnlyForDryRun')]
     public function runUsesProcessTimeoutOnlyForDryRun(bool $dryRun, ?int $expectedTimeout): void
     {
         $process = $this->createMock(Process::class);

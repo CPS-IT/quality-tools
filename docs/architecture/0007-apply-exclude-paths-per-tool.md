@@ -53,7 +53,10 @@ We will resolve exclude entries once in qt and hand them to each tool in the for
   with a notice and exit code 0, since typoscript-lint without path arguments would lint the paths
   of its configuration.
 - Composer Normalize: the runner does not search excluded directories for `composer.json` files
-  (GL#81).
+  (GL#81). The `composer.json` in the project root is checked in addition to the files below the
+  scan paths, also when the global `paths.scan` is set; only `--path` and
+  `tools.composer-normalize.paths.scan` replace it. The root manifest belongs to every project,
+  while the global scan paths select the code that the other tools analyse.
 - An exclude entry, or a path matched by a glob entry, that contains a scan path (e.g. the default
   `vendor/` or `vendor/*` while `vendor/cpsit/*` is scanned) is dropped for that run, so explicitly
   scanned paths stay analysed.

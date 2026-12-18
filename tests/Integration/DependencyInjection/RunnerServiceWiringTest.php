@@ -23,9 +23,19 @@ use PHPUnit\Framework\TestCase;
  */
 final class RunnerServiceWiringTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // Start from a fresh container, independent of earlier tests
+        ServiceContainer::reset();
+    }
+
     protected function tearDown(): void
     {
         ServiceContainer::reset();
+
+        parent::tearDown();
     }
 
     /**

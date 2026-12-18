@@ -116,35 +116,25 @@ final class ProcessExecutorTest extends TestCase
     #[Test]
     public function executeWithCollectorRunsProcessWithFiveMinuteTimeout(): void
     {
-        $process = null;
-        $factory = static function (array $command, string $cwd, array $env) use (&$process): Process {
-            $process = new Process($command, $cwd, $env);
+        $process = $this->createMock(Process::class);
+        $process->method('getExitCode')->willReturn(0);
+        $process->expects(self::once())
+            ->method('setTimeout')
+            ->with(300);
+        $executor = new ProcessExecutor(static fn (): Process => $process);
 
-            return $process;
-        };
-
-        $executor = new ProcessExecutor($factory);
-        $executor->executeWithCollector(['echo', 'test'], '/tmp', [], new BufferingOutputCollector());
-
-        self::assertInstanceOf(Process::class, $process);
-        self::assertSame(300.0, $process->getTimeout());
+        $executor->executeWithCollector(['cmd'], '/tmp', [], new BufferingOutputCollector());
     }
 
     #[Test]
     public function executeWithCollectorRunsWithoutTimeoutWhenNullIsGiven(): void
     {
-        $process = null;
-        $factory = static function (array $command, string $cwd, array $env) use (&$process): Process {
-            $process = new Process($command, $cwd, $env);
+        $process = $this->createMock(Process::class);
+        $process->method('getExitCode')->willReturn(0);
+        $process->expects(self::once())->method('setTimeout')->with(null);
+        $executor = new ProcessExecutor(static fn (): Process => $process);
 
-            return $process;
-        };
-
-        $executor = new ProcessExecutor($factory);
-        $executor->executeWithCollector(['echo', 'test'], '/tmp', [], new BufferingOutputCollector(), null);
-
-        self::assertInstanceOf(Process::class, $process);
-        self::assertNull($process->getTimeout());
+        $executor->executeWithCollector(['cmd'], '/tmp', [], new BufferingOutputCollector(), null);
     }
 
     #[Test]
