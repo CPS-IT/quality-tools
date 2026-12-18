@@ -13,7 +13,6 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 final class QualityToolsApplication extends Application
 {
     private const string APP_NAME = 'CPSIT Quality Tools';
-    private const string APP_VERSION = '1.0.0-dev';
     private const string COMMAND_TAG = 'console.command';
 
     private ?string $projectRoot = null;
@@ -21,7 +20,7 @@ final class QualityToolsApplication extends Application
 
     public function __construct()
     {
-        parent::__construct(self::APP_NAME, self::APP_VERSION);
+        parent::__construct(self::APP_NAME, (new PackageVersion())->resolve());
 
         // Initialize service container (gracefully handle test scenarios)
         try {

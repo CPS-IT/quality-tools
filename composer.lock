@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "33226139b3369be2d7cc5711a414c894",
+    "content-hash": "a7f2af23b1bf4d5398b73e45aae87950",
     "packages": [
         {
             "name": "a9f/fractor",

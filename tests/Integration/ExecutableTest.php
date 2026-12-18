@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cpsit\QualityTools\Tests\Integration;
 
+use Cpsit\QualityTools\Console\PackageVersion;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -83,7 +84,7 @@ final class ExecutableTest extends TestCase
         // Assert
         $this->assertSame(0, $process->getExitCode());
         $this->assertStringContainsString('CPSIT Quality Tools', $process->getOutput());
-        $this->assertStringContainsString('1.0.0-dev', $process->getOutput());
+        $this->assertStringContainsString((new PackageVersion())->resolve(), $process->getOutput());
     }
 
     #[Test]
@@ -214,7 +215,7 @@ final class ExecutableTest extends TestCase
                 $process->getExitCode(),
                 "Executable should work from {$testPath}",
             );
-            $this->assertStringContainsString('1.0.0-dev', $process->getOutput());
+            $this->assertStringContainsString((new PackageVersion())->resolve(), $process->getOutput());
         }
     }
 
