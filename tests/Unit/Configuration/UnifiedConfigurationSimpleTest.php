@@ -169,10 +169,10 @@ final class UnifiedConfigurationSimpleTest extends TestCase
             // Rector - with overrides
             'rector_overrides' => [
                 'tool' => 'rector',
-                'inputConfig' => ['enabled' => false, 'level' => 'typo3-12'],
+                'inputConfig' => ['enabled' => false, 'level' => 'typo3-13'],
                 'expectedConfig' => [
                     'enabled' => false,
-                    'level' => 'typo3-12',
+                    'level' => 'typo3-13',
                     'php_version' => '8.3', // Dynamic value from getProjectPhpVersion()
                 ],
                 'expectedEnabled' => false,

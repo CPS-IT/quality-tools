@@ -58,7 +58,7 @@ quality-tools:
   tools:
     rector:
       enabled: boolean              # Currently has no effect
-      level: string                 # "typo3-11" to "typo3-14" (default: "typo3-14")
+      level: string                 # "typo3-13" or "typo3-14" (default: "typo3-14")
       config_file: string           # Custom configuration file path
       php_version: string           # Override project PHP version
       dry_run: boolean              # Currently has no effect
@@ -357,7 +357,7 @@ A project's tool configuration file replaces only the shipped tool configuration
 | Option        | Type    | Default             | Description                                                                                                                                       |
 |---------------|---------|---------------------|---------------------------------------------------------------------------------------------------------------------------------------------------|
 | `enabled`     | boolean | true                | Currently has no effect.                                                                                                                          |
-| `level`       | string  | "typo3-14"          | Shipped rule set. `"typo3-13"` and `"typo3-14"` select `config/rector-typo3-{level}.php`. `"typo3-11"` and `"typo3-12"` are accepted, but use the same rules as `"typo3-14"`. |
+| `level`       | string  | "typo3-14"          | Shipped rule set: `"typo3-13"` or `"typo3-14"` select `config/rector-typo3-{level}.php`. Other values are rejected by the schema.                  |
 | `config_file` | string  | not set             | Custom configuration file, see [Tool Configuration Files](#tool-configuration-files)                                                             |
 | `php_version` | string  | project.php_version | PHP version for the shipped Rector configurations                                                                                                 |
 | `dry_run`     | boolean | false               | Currently has no effect. Use `lint:rector` for a dry run.                                                                                         |
