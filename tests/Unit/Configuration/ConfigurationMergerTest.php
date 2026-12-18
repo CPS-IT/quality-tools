@@ -405,7 +405,7 @@ final class ConfigurationMergerTest extends TestCase
                     'quality-tools' => [
                         'project' => ['name' => 'test'],
                         'tools' => [
-                            'rector' => ['enabled' => true, 'level' => 'typo3-12'],
+                            'rector' => ['enabled' => true, 'level' => 'typo3-13'],
                             'phpstan' => ['enabled' => true, 'level' => 5],
                         ],
                         'paths' => [

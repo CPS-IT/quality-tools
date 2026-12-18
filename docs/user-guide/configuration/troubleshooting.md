@@ -132,14 +132,16 @@ quality-tools:
 quality-tools:
   tools:
     rector:
-      level: "typo3-14"  # Valid: typo3-11, typo3-12, typo3-13, typo3-14
+      level: "typo3-14"  # Valid: typo3-13, typo3-14
 
   output:
     verbosity: "verbose" # Valid: quiet, normal, verbose, very-verbose, debug
 ```
 
-qt ships Rector configurations for `typo3-13` and `typo3-14`. With `typo3-11`
-or `typo3-12`, the generic `config/rector.php` of the package is used.
+qt ships Rector and Fractor configurations for `typo3-13` and `typo3-14` only.
+Other levels, including `typo3-11` and `typo3-12`, are rejected with
+"Does not have a value in the enumeration". For older TYPO3 versions, use a
+project's own `rector.php` (see the configuration reference).
 
 #### Range Violations
 ```yaml

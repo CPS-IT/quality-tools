@@ -144,7 +144,7 @@ final class ToolConfigServiceTest extends TestCase
                 'tools' => [
                     'rector' => [
                         'enabled' => false,
-                        'level' => 'typo3-12',
+                        'level' => 'typo3-13',
                     ],
                 ],
             ],
@@ -154,7 +154,7 @@ final class ToolConfigServiceTest extends TestCase
 
         $expected = [
             'enabled' => false,
-            'level' => 'typo3-12',
+            'level' => 'typo3-13',
             'php_version' => '8.3',
         ];
 

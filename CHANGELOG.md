@@ -39,6 +39,7 @@ See [ADR-0006](docs/architecture/0006-typo3-aligned-trunk-based-versioning.md) f
 - The JSON schema no longer declares the defaults `6` for `tools.phpstan.level` and `1G` for `tools.phpstan.memory_limit`, which qt has not applied since GL#56; the descriptions state what applies when they are not set. The unused constants `ConfigurationInterface::DEFAULT_PHPSTAN_LEVEL` and `DEFAULT_PHPSTAN_MEMORY_LIMIT` are removed (GL#83)
 - A process timeout no longer shows the hint to check whether the tool binary is installed (GL#84)
 - `qt --version` now prints the installed version of the package as recorded by Composer (e.g. `14.1.0`, or `dev-main` for a source checkout) instead of the hard-coded `1.0.0-dev`; the package now requires `composer-runtime-api ^2.0` for this (GL#71)
+- `tools.rector.level` only accepts the levels with a shipped configuration, `typo3-13` and `typo3-14`. `typo3-11` and `typo3-12` were accepted, but silently ran the TYPO3 14 rules; they are now rejected by the schema ("Does not have a value in the enumeration"). Projects that set one of them should use `typo3-13` or their own `rector.php` (GL#74)
 
 ### Added
 - Schema entry `tools.composer-normalize` (`enabled`, `paths`); `paths.scan` there replaces the directories searched for `composer.json` files (GL#49)
