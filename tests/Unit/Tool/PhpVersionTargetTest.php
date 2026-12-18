@@ -13,6 +13,14 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(PhpVersionTarget::class)]
 final class PhpVersionTargetTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // The variable may be set in the environment that runs the tests
+        unset($_SERVER[PhpVersionTarget::ENVIRONMENT_VARIABLE]);
+    }
+
     protected function tearDown(): void
     {
         unset($_SERVER[PhpVersionTarget::ENVIRONMENT_VARIABLE]);

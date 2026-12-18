@@ -10,12 +10,14 @@ use Cpsit\QualityTools\Messaging\BufferingOutputCollector;
 use Cpsit\QualityTools\Service\MemoryOptimizer;
 use Cpsit\QualityTools\Service\ProcessExecutor;
 use Cpsit\QualityTools\Service\ProjectEnvironment;
+use Cpsit\QualityTools\Tests\Support\ProcessTimeoutProvider;
 use Cpsit\QualityTools\Tool\Runner\DTO\ToolRunRequest;
 use Cpsit\QualityTools\Tool\Runner\PhpStanRunner;
 use Cpsit\QualityTools\Utility\MemoryCalculator;
 use Cpsit\QualityTools\Utility\ProjectAnalyzer;
 use Cpsit\QualityTools\Utility\VendorDirectoryDetector;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProviderExternal;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Process;
@@ -409,7 +411,7 @@ final class PhpStanRunnerTest extends TestCase
             ->with('phpstan')
             ->willReturn(['/pro[j]/packages']);
         $this->configuration->method('getResolvedExcludePathsForTool')
-            ->willReturn(['/pro[j]/packages/a/Tests', '/project/packages/legacy']);
+            ->willReturn(['/pro[j]/packages/a/Tests', '/project/packages/legacy', '/project/packages/a*b?c']);
 
         $capturedContent = null;
         $executor = new ProcessExecutor(function (array $command) use (&$capturedContent): Process {
@@ -426,9 +428,10 @@ final class PhpStanRunnerTest extends TestCase
         $runner->run(new ToolRunRequest('phpstan', dryRun: false), new BufferingOutputCollector());
 
         self::assertIsString($capturedContent);
-        // PHPStan reads "[" as pattern; "[[]" matches it literally, other paths stay unchanged
+        // PHPStan reads "[", "*" and "?" as pattern; a bracket expression matches each literally,
+        // other paths stay unchanged
         self::assertStringContainsString(
-            "        analyse:\n            - '/pro[[]j]/packages/a/Tests'\n            - '/project/packages/legacy'\n",
+            "        analyse:\n            - '/pro[[]j]/packages/a/Tests'\n            - '/project/packages/legacy'\n            - '/project/packages/a[*]b[?]c'\n",
             $capturedContent,
         );
     }
@@ -439,12 +442,26 @@ final class PhpStanRunnerTest extends TestCase
         $this->configuration->method('getResolvedPathsForTool')
             ->with('phpstan')
             ->willReturn(['/project/packages', '/project/config']);
-        $before = glob(sys_get_temp_dir() . '/phpstan_*') ?: [];
 
-        $runner = $this->createRunner();
+        $capturedConfigPath = null;
+        $executor = new ProcessExecutor(function (array $command) use (&$capturedConfigPath): Process {
+            foreach ($command as $arg) {
+                if (str_starts_with($arg, '--configuration=')) {
+                    $capturedConfigPath = substr($arg, \strlen('--configuration='));
+                }
+            }
+
+            return $this->createMockProcess(0);
+        });
+
+        $runner = $this->createRunner($executor);
         $runner->run(new ToolRunRequest('phpstan', dryRun: false), new BufferingOutputCollector());
 
-        self::assertSame([], array_values(array_diff(glob(sys_get_temp_dir() . '/phpstan_*') ?: [], $before)));
+        // Neither the configuration nor the name reserved by tempnam() without the suffix is left
+        self::assertIsString($capturedConfigPath);
+        self::assertStringEndsWith('.neon', $capturedConfigPath);
+        self::assertFileDoesNotExist($capturedConfigPath);
+        self::assertFileDoesNotExist(substr($capturedConfigPath, 0, -\strlen('.neon')));
     }
 
     #[Test]
@@ -534,11 +551,14 @@ final class PhpStanRunnerTest extends TestCase
     }
 
     #[Test]
-    public function runDoesNotCreateTemporaryConfigForSinglePath(): void
+    public function runDoesNotCreateTemporaryConfigForSinglePathWithoutExcludes(): void
     {
         $this->configuration->method('getResolvedPathsForTool')
             ->with('phpstan')
             ->willReturn(['/project/packages']);
+        $this->configuration->method('getResolvedExcludePathsForTool')
+            ->with('phpstan', ['/project/packages'])
+            ->willReturn([]);
 
         $capturedCommand = null;
         $runner = $this->createRunnerCapturingCommand($capturedCommand);
@@ -555,11 +575,14 @@ final class PhpStanRunnerTest extends TestCase
     }
 
     #[Test]
-    public function runPassesSingleConfiguredPathOnCommandLine(): void
+    public function runPassesSingleConfiguredPathWithoutExcludesOnCommandLine(): void
     {
         $this->configuration->method('getResolvedPathsForTool')
             ->with('phpstan')
             ->willReturn(['/project/packages']);
+        $this->configuration->method('getResolvedExcludePathsForTool')
+            ->with('phpstan', ['/project/packages'])
+            ->willReturn([]);
 
         $capturedCommand = null;
         $runner = $this->createRunnerCapturingCommand($capturedCommand);
@@ -712,6 +735,9 @@ final class PhpStanRunnerTest extends TestCase
         $this->configuration->method('getToolConfig')->willReturn([]);
         $this->configuration->method('getResolvedExcludePathsForTool')->willReturn([]);
         $memoryOptimizer = new MemoryOptimizer(new ProjectAnalyzer(), new MemoryCalculator());
+        $expectedLimit = $memoryOptimizer->calculateMemoryLimit('phpstan', []);
+        // The estimate without paths must differ from one for the project, or the test proves nothing
+        self::assertNotSame($memoryOptimizer->calculateMemoryLimit('phpstan', [$this->packageRoot . '/src']), $expectedLimit);
 
         $capturedCommand = null;
         $executor = new ProcessExecutor(function (array $command) use (&$capturedCommand): Process {
@@ -727,10 +753,19 @@ final class PhpStanRunnerTest extends TestCase
         $runner->run(new ToolRunRequest('phpstan', dryRun: false), new BufferingOutputCollector());
 
         self::assertIsArray($capturedCommand);
-        self::assertContains(
-            '--memory-limit=' . $memoryOptimizer->calculateMemoryLimit('phpstan', []),
-            $capturedCommand,
-        );
+        self::assertContains('--memory-limit=' . $expectedLimit, $capturedCommand);
+    }
+
+    #[Test]
+    #[DataProviderExternal(ProcessTimeoutProvider::class, 'timeoutAlways')]
+    public function runAlwaysUsesProcessTimeout(bool $dryRun, int $expectedTimeout): void
+    {
+        $process = $this->createMock(Process::class);
+        $process->method('getExitCode')->willReturn(0);
+        $process->expects(self::once())->method('setTimeout')->with($expectedTimeout);
+        $runner = $this->createRunner(new ProcessExecutor(static fn (): Process => $process));
+
+        $runner->run(new ToolRunRequest('phpstan', dryRun: $dryRun), new BufferingOutputCollector());
     }
 
     #[Test]

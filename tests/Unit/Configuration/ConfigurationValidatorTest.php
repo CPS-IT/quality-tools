@@ -120,6 +120,36 @@ final class ConfigurationValidatorTest extends TestCase
         self::assertTrue($result->isValid(), implode(', ', $result->getErrors()));
     }
 
+    /**
+     * The deprecated path options have no effect, but existing configurations
+     * that use them stay valid until 15.0 (ADR-0011).
+     */
+    public function testValidateAcceptsDeprecatedPathOptions(): void
+    {
+        $config = [
+            'quality-tools' => [
+                'paths' => [
+                    'additional' => ['src/'],
+                    'exclude_patterns' => ['*.tmp'],
+                    'tool_overrides' => [
+                        'rector' => ['scan' => ['src/']],
+                    ],
+                ],
+                'tools' => [
+                    'rector' => [
+                        'paths' => [
+                            'additional' => ['lib/'],
+                        ],
+                    ],
+                ],
+            ],
+        ];
+
+        $result = $this->validator->validateSafe($config);
+
+        self::assertTrue($result->isValid(), implode(', ', $result->getErrors()));
+    }
+
     public function testValidateFractorLevels(): void
     {
         foreach (['typo3-13' => true, 'typo3-14' => true, 'typo3-12' => false] as $level => $valid) {

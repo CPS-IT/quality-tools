@@ -21,7 +21,8 @@ We will pass these settings in environment variables and read them with small st
 the shipped tool configurations call. These classes read `$_SERVER` directly.
 
 - `Cpsit\QualityTools\Tool\ExcludePaths` reads `QT_EXCLUDE_PATHS` (JSON list of absolute paths).
-- `Cpsit\QualityTools\Tool\PhpVersionTarget` reads `QT_PHP_VERSION`.
+- `Cpsit\QualityTools\Tool\PhpVersionTarget` reads `QT_PHP_VERSION`. The Rector runner sets it to
+  `tools.rector.php_version` if configured, otherwise to `project.php_version`.
 - The runners set the variables on the process environment; they derive the values from the loaded
   configuration.
 - The exception to the rule on environment access is limited to code that runs inside a tool

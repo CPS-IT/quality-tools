@@ -22,3 +22,17 @@ story. Each entry notes where it came from.
 - config/typoscript-lint.yaml (tool_config_dir level) has no end-to-end test -- no integration test places the file at config/ and verifies discovery and routing through loadConfigurationFile
 - ConfigurationDiscovery::loadConfigurationFile guard has no dedicated unit test -- the secondary fix (routing tool-specific YAML away from schema validation) is covered only through integration tests
 - TypoScriptLintRunner::DEFAULT_CONFIG_FILE hardcodes .yml -- pre-existing inconsistency with the new .yaml support; the fallback default path still uses the old extension
+
+## Deferred from: code review of c8a7293..main, group 1 src/config (2026-12-17)
+
+- The configuration is loaded several times per command (ScanPathWarnings, resolveExcludePaths, resolvePhpVersion, getToolConfig, resolveTargetPaths, findComposerJsonFiles each call `configLoader->load()`); ConfigurationLoader has no cache. Performance risk against NFR02, no functional defect. [src/Tool/Runner/*Runner.php]
+- `ExcludePaths::split()` passes every file of a split level as its own argument and follows directory symlinks with `is_dir()`: very large trees can exceed ARG_MAX, a symlink cycle recurses without end. Edge case, not seen in practice. [src/Tool/ExcludePaths.php]
+- Exclude entries are compared via realpath against target paths; with a relative or non-real `--path` the "scanned path wins" check does not match. Belongs to the relative `--path` issue GL#70. [src/Service/PathResolutionService.php:137]
+
+## Deferred from: code review of c8a7293..main, group 2 tests (2026-12-18)
+
+- `testClearVendorPathCache` / `testClearAllCaches` only check that the methods run, not that a cache is cleared. Moved pre-existing tests; `createComposerProject` would allow a real check (change `vendor-dir`, clear, resolve again). [tests/Unit/Service/PathResolutionServiceTest.php]
+- Tests clear `QT_PROJECT_ROOT` with `putenv('QT_PROJECT_ROOT')` in tearDown instead of restoring a previous value. Pattern across the suite, not specific to this range. [tests/Unit/Tool/Runner/*Test.php, tests/Unit/Service/ToolConfigFileReaderTest.php]
+- Namespace detection in `PathScanner` sends an entry such as `acme/*` to `vendor/acme` when that vendor namespace exists, even if the project has its own `acme/` directory; no warning. Behaviour is not decided or documented. [src/Utility/PathScanner.php:149]
+- Scan and exclude entries with `../` or absolute paths are not checked against the project root (no SecurityService call on these entries); no test pins either behaviour. Belongs to the security test suite GL#13, which is out of scope for the current phase. [src/Service/PathResolutionService.php, src/Utility/PathScanner.php]
+- Spec outdated (for Correct Course): project-context.md requires vfsStream / no real filesystem or processes in unit tests and `BaseTestCase`/`FilesystemTestCase` as base classes; the suite uses real temp directories (glob() does not work on vfsStream) and extends `TestCase` in 101 files. [_bmad-output/project-context.md]

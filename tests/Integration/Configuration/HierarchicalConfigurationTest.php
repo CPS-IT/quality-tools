@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cpsit\QualityTools\Tests\Integration\Configuration;
 
+use Cpsit\QualityTools\Configuration\ConfigurationInterface;
 use Cpsit\QualityTools\Configuration\ConfigurationLoader;
 use Cpsit\QualityTools\Configuration\ConfigurationValidator;
 use Cpsit\QualityTools\Service\FilesystemService;
@@ -372,14 +373,17 @@ final class HierarchicalConfigurationTest extends TestCase
         $config = $this->loader->load($this->projectRoot);
 
         self::assertSame('main-project', $config->getProjectName());
-        self::assertNotSame('8.1', $config->getProjectPhpVersion());
+        self::assertSame(ConfigurationInterface::DEFAULT_PHP_VERSION, $config->getProjectPhpVersion());
 
         $phpStanConfig = $config->getToolConfig('phpstan');
         self::assertSame(7, $phpStanConfig['level']);
         self::assertArrayNotHasKey('memory_limit', $phpStanConfig);
 
-        foreach ($this->loader->getConfigurationSources($this->projectRoot) as $source) {
-            self::assertStringNotContainsString('/packages/', (string) ($source['file_path'] ?? ''));
+        $sources = $this->loader->getConfigurationSources($this->projectRoot);
+        self::assertNotEmpty($sources);
+        foreach ($sources as $source) {
+            self::assertArrayHasKey('file_path', $source);
+            self::assertStringNotContainsString('/packages/', (string) $source['file_path']);
         }
     }
 

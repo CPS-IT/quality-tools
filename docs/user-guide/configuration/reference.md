@@ -486,13 +486,15 @@ quality-tools:
 | Option    | Type    | Default | Description                                                                 |
 |-----------|---------|---------|-----------------------------------------------------------------------------|
 | `enabled` | boolean | true    | Currently has no effect.                                                    |
-| `paths`   | object  | {}      | `paths.scan`: directories searched for `composer.json` files. `paths.exclude`: currently has no effect. |
+| `paths`   | object  | {}      | `paths.scan`: directories searched for `composer.json` files. `paths.exclude`: added to the global `paths.exclude`. |
 
 `lint:composer` and `fix:composer` check these files:
 
 - Without tool-specific paths: the `composer.json` in the project root, and
   every `composer.json` found recursively below the global scan paths. With the
   default scan paths this is the root file plus each package below `packages/`.
+  A global `paths.scan` does not remove the root file: it belongs to every
+  project, while the scan paths select the code to analyse.
 - With `tools.composer-normalize.paths.scan`: every `composer.json` found
   recursively below the listed directories. The project root is not added; list
   `./` to include it (this then also searches the whole project).

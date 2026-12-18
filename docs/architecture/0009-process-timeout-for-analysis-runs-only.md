@@ -27,7 +27,9 @@ We will apply a process timeout only to runs that do not change files.
 - Fix runs (`fix:*`) have no timeout. `ProcessExecutor::timeoutFor()` derives the limit from the
   dry-run flag of the request; `executeWithCollector()` accepts `null` for no timeout.
 - A timeout ends with a `ProcessException` (`ERROR_PROCESS_TIMEOUT`) that names the tool and the
-  limit; the error handler shows it with the troubleshooting hints for process errors.
+  limit, and suggests running the tool directly. The error handler shows the help for process
+  errors without the hint to check the tool installation, which does not apply to a timeout
+  (GL#84).
 - Helper processes keep their limit of 60 seconds. `executeAndCapture()` returns null for every
   process error, including a process that cannot be started.
 

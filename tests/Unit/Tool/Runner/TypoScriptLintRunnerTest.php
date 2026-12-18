@@ -9,10 +9,13 @@ use Cpsit\QualityTools\Configuration\ConfigurationLoaderInterface;
 use Cpsit\QualityTools\Messaging\BufferingOutputCollector;
 use Cpsit\QualityTools\Service\ProcessExecutor;
 use Cpsit\QualityTools\Service\ProjectEnvironment;
+use Cpsit\QualityTools\Tests\Support\ProcessTimeoutProvider;
+use Cpsit\QualityTools\Tests\Unit\TestHelper;
 use Cpsit\QualityTools\Tool\Runner\DTO\ToolRunRequest;
 use Cpsit\QualityTools\Tool\Runner\TypoScriptLintRunner;
 use Cpsit\QualityTools\Utility\VendorDirectoryDetector;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProviderExternal;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Process;
@@ -99,7 +102,7 @@ final class TypoScriptLintRunnerTest extends TestCase
         $runner->run($request, new BufferingOutputCollector());
 
         self::assertIsArray($capturedCommand);
-        self::assertContains('/custom/path', $capturedCommand);
+        self::assertSame(['/custom/path'], \array_slice($capturedCommand, 3));
     }
 
     #[Test]
@@ -115,9 +118,9 @@ final class TypoScriptLintRunnerTest extends TestCase
 
         $runner->run($request, new BufferingOutputCollector());
 
+        // Each configured path is passed once, in order, after "-c <config>"
         self::assertIsArray($capturedCommand);
-        self::assertContains('/project/templates', $capturedCommand);
-        self::assertContains('/project/config', $capturedCommand);
+        self::assertSame(['/project/templates', '/project/config'], \array_slice($capturedCommand, 3));
     }
 
     #[Test]
@@ -160,7 +163,7 @@ final class TypoScriptLintRunnerTest extends TestCase
         try {
             $runner->run($request, new BufferingOutputCollector());
         } finally {
-            exec('rm -rf ' . escapeshellarg($root));
+            TestHelper::removeDirectory($root);
         }
 
         self::assertIsArray($capturedCommand);
@@ -210,7 +213,7 @@ final class TypoScriptLintRunnerTest extends TestCase
         try {
             $runner->run($request, new BufferingOutputCollector());
         } finally {
-            exec('rm -rf ' . escapeshellarg($root));
+            TestHelper::removeDirectory($root);
         }
 
         // typoscript-lint is run with the invalid config and reports the parse error itself
@@ -232,6 +235,18 @@ final class TypoScriptLintRunnerTest extends TestCase
 
         self::assertIsArray($capturedCommand);
         self::assertSame('/custom/typoscript-lint.yml', $capturedCommand[2]);
+    }
+
+    #[Test]
+    #[DataProviderExternal(ProcessTimeoutProvider::class, 'timeoutAlways')]
+    public function runAlwaysUsesProcessTimeout(bool $dryRun, int $expectedTimeout): void
+    {
+        $process = $this->createMock(Process::class);
+        $process->method('getExitCode')->willReturn(0);
+        $process->expects(self::once())->method('setTimeout')->with($expectedTimeout);
+        $runner = $this->createRunner(new ProcessExecutor(static fn (): Process => $process));
+
+        $runner->run(new ToolRunRequest('typoscript-lint', dryRun: $dryRun), new BufferingOutputCollector());
     }
 
     #[Test]

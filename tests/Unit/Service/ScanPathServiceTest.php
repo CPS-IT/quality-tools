@@ -22,7 +22,7 @@ final class ScanPathServiceTest extends TestCase
     #[Test]
     public function resolveTargetPathsReturnsResolvedPaths(): void
     {
-        $service = $this->createService($this->createConfiguration(['/project/packages'], [], ['packages/']));
+        $service = $this->createService($this->createConfiguration('rector', ['/project/packages'], [], ['packages/']));
 
         self::assertSame(['/project/packages'], $service->resolveTargetPaths($this->request('rector'), self::PROJECT_ROOT));
     }
@@ -42,7 +42,7 @@ final class ScanPathServiceTest extends TestCase
     #[Test]
     public function resolveTargetPathsReturnsEmptyListWhenDefaultScanPathsDoNotExist(): void
     {
-        $service = $this->createService($this->createConfiguration([], [], ConfigurationInterface::DEFAULT_SCAN_PATHS));
+        $service = $this->createService($this->createConfiguration('rector', [], [], ConfigurationInterface::DEFAULT_SCAN_PATHS));
 
         self::assertSame([], $service->resolveTargetPaths($this->request('rector'), self::PROJECT_ROOT));
     }
@@ -50,7 +50,7 @@ final class ScanPathServiceTest extends TestCase
     #[Test]
     public function resolveTargetPathsTreatsDefaultScanPathsInOtherSpellingAsDefault(): void
     {
-        $service = $this->createService($this->createConfiguration([], [], ['./config/system', 'packages']));
+        $service = $this->createService($this->createConfiguration('rector', [], [], ['./config/system', 'packages']));
 
         self::assertSame([], $service->resolveTargetPaths($this->request('rector'), self::PROJECT_ROOT));
     }
@@ -58,7 +58,7 @@ final class ScanPathServiceTest extends TestCase
     #[Test]
     public function resolveTargetPathsReturnsEmptyListWhenNoScanPathsAreConfigured(): void
     {
-        $service = $this->createService($this->createConfiguration([], [], []));
+        $service = $this->createService($this->createConfiguration('rector', [], [], []));
 
         self::assertSame([], $service->resolveTargetPaths($this->request('rector'), self::PROJECT_ROOT));
     }
@@ -66,7 +66,7 @@ final class ScanPathServiceTest extends TestCase
     #[Test]
     public function resolveTargetPathsFailsWhenConfiguredGlobalScanPathsResolveToNothing(): void
     {
-        $service = $this->createService($this->createConfiguration([], [], ['src/', 'missing/*/']));
+        $service = $this->createService($this->createConfiguration('rector', [], [], ['src/', 'missing/*/']));
 
         $this->expectException(ConfigurationException::class);
         $this->expectExceptionMessage('None of the configured scan paths for rector exists: "src/", "missing/*/"');
@@ -77,7 +77,7 @@ final class ScanPathServiceTest extends TestCase
     #[Test]
     public function resolveTargetPathsFailsWhenToolLevelScanPathsResolveToNothing(): void
     {
-        $service = $this->createService($this->createConfiguration([], ['missing/'], ConfigurationInterface::DEFAULT_SCAN_PATHS));
+        $service = $this->createService($this->createConfiguration('phpstan', [], ['missing/'], ConfigurationInterface::DEFAULT_SCAN_PATHS));
 
         $this->expectException(ConfigurationException::class);
         $this->expectExceptionMessage('None of the configured scan paths for phpstan exists: "missing/"');
@@ -109,7 +109,7 @@ final class ScanPathServiceTest extends TestCase
     public function collectWarningsReturnsNoWarningsWhenEveryPatternMatches(): void
     {
         $configuration = $this->createMock(ConfigurationInterface::class);
-        $configuration->method('getUnmatchedPathPatternsForTool')->willReturn([]);
+        $configuration->method('getUnmatchedPathPatternsForTool')->with('phpstan')->willReturn([]);
 
         self::assertSame([], $this->createService($configuration)->collectWarnings($this->request('phpstan'), self::PROJECT_ROOT));
     }
@@ -160,11 +160,11 @@ final class ScanPathServiceTest extends TestCase
      * @param list<string> $toolPaths
      * @param list<string> $scanPaths
      */
-    private function createConfiguration(array $resolvedPaths, array $toolPaths, array $scanPaths): ConfigurationInterface
+    private function createConfiguration(string $tool, array $resolvedPaths, array $toolPaths, array $scanPaths): ConfigurationInterface
     {
         $configuration = $this->createMock(ConfigurationInterface::class);
-        $configuration->method('getResolvedPathsForTool')->willReturn($resolvedPaths);
-        $configuration->method('getToolPaths')->willReturn($toolPaths);
+        $configuration->method('getResolvedPathsForTool')->with($tool)->willReturn($resolvedPaths);
+        $configuration->method('getToolPaths')->with($tool)->willReturn($toolPaths);
         $configuration->method('getScanPaths')->willReturn($scanPaths);
 
         return $configuration;

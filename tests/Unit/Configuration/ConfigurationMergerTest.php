@@ -489,7 +489,7 @@ final class ConfigurationMergerTest extends TestCase
         $configurations = [
             [
                 'source' => 'package_defaults',
-                'precedence' => 8,
+                'precedence' => 6, // package_defaults in ConfigurationHierarchy::PRECEDENCE_LEVELS
                 'data' => [
                     'quality-tools' => [
                         'paths' => [
@@ -501,7 +501,7 @@ final class ConfigurationMergerTest extends TestCase
             ],
             [
                 'source' => 'project_root',
-                'precedence' => 2,
+                'precedence' => 1, // project_root
                 'data' => [
                     'quality-tools' => [
                         'paths' => [
@@ -529,7 +529,7 @@ final class ConfigurationMergerTest extends TestCase
         $configurations = [
             [
                 'source' => 'package_defaults',
-                'precedence' => 8,
+                'precedence' => 6, // package_defaults in ConfigurationHierarchy::PRECEDENCE_LEVELS
                 'data' => [
                     'quality-tools' => [
                         'paths' => [
@@ -540,7 +540,7 @@ final class ConfigurationMergerTest extends TestCase
             ],
             [
                 'source' => 'project_root',
-                'precedence' => 2,
+                'precedence' => 1, // project_root
                 'data' => [
                     'quality-tools' => [
                         'paths' => [
