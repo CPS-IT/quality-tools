@@ -19,34 +19,35 @@ best practices that agents already know.
 - Composer-based package: `cpsit/quality-tools`
 
 ### Bundled Quality Tools
-- PHPStan ^2.1 — level 6, 1G memory limit
-- PHP CS Fixer ^3.45 — TYPO3 coding standards preset
-- Rector (ssch/typo3-rector ^3.5) — targeting PHP 8.3 + TYPO3 13
-- Fractor (a9f/typo3-fractor ~0.5.1) — TypoScript modernization
-- EditorConfig CLI (armin/editorconfig-cli ^2.1)
-- Composer Normalize (ergebnis/composer-normalize ^2.47)
+- PHPStan ^2.2 -- this repository's `composer sca:php` uses level 6, 1G memory limit
+- PHP CS Fixer ^3.95 -- TYPO3 coding standards preset
+- Rector (ssch/typo3-rector ^3.15) -- TYPO3 14 by default, 13 via `tools.rector.level`
+- Fractor (a9f/typo3-fractor ^1.1) -- TYPO3 14 by default, 13 via `tools.fractor.level`
+- EditorConfig CLI (armin/editorconfig-cli ^2.2)
+- Composer Normalize (ergebnis/composer-normalize ^2.52)
 - TypoScript Lint (helmich/typo3-typoscript-lint ^3.3)
 
 ### Test Dependencies
 - PHPUnit ^11.0
-- vfsStream (mikey179/vfsstream ^1.6) — filesystem mocking only
+- vfsStream (mikey179/vfsstream ^1.6) is still required, but no test uses it
+  (only the unused `BaseTestCase` / `FilesystemTestCase`)
 
 ### Framework
-- Symfony Console/DI/YAML/Process/Filesystem ^6.0 || ^7.0
+- Symfony Console/DI/YAML/Process/Filesystem/Config ^7.4 || ^8.0
 
 ### TYPO3 Version Support Matrix
 | TYPO3 | Status | PHP | Priority |
 |---|---|---|---|
-| v14 (stable) | planned — required soon | ^8.3 | must-have |
-| v13 (LTS) | active, current target | ^8.2 | supported |
+| v14 (stable) | active, default rule sets (quality-tools 14.x) | ^8.3 | must-have |
+| v13 (LTS) | rule sets via level `typo3-13`; bug fixes on `13.x` (ADR-0006) | ^8.3 (qt) | supported |
 | v12 (old stable) | nice to have | ^8.1 | optional |
 | v11 (ELTS) | nice to have | ^7.4 / ^8.0 | optional |
 | v10 (ELTS) | nice to have | ^7.2 | optional |
 
 When adding new tool configurations or Rector/Fractor rules, verify
-compatibility with v13 first, then v14. Do not break v13 support for v14
-readiness. Lower-version support must not raise the PHP floor above 8.1
-for v12, or break the Symfony ^6.0 || ^7.0 constraint.
+compatibility with v14 first, then v13 (level `typo3-13`). Only levels with a
+shipped configuration are valid (GL#74). Lower-version support must not break
+the Symfony ^7.4 || ^8.0 constraint.
 
 ## Language-Specific Rules
 
@@ -113,12 +114,13 @@ for v12, or break the Symfony ^6.0 || ^7.0 constraint.
 ### Test Organization
 
 - Two suites: `Unit` (`tests/Unit/`) and `Integration` (`tests/Integration/`).
-- Unit tests: isolated, no real filesystem or processes. Use vfsStream for
-  filesystem operations and `BufferingOutputCollector` in place of `OutputInterface`.
+- Unit tests: no real tool processes. Filesystem access uses real temporary
+  directories (glob() and realpath() do not work on vfsStream); clean them up in
+  tearDown. Use `BufferingOutputCollector` in place of `OutputInterface`.
 - Integration tests: may touch the real filesystem and run real subprocesses.
   Fixtures live in `tests/Fixtures/` keyed by issue number (e.g. `022-testing-plan/`).
-- Test class base types: extend `BaseTestCase` for standard units, `FilesystemTestCase`
-  for tests needing vfsStream setup. Do not extend PHPUnit's `TestCase` directly.
+- Test classes extend PHPUnit's `TestCase`. `BaseTestCase` / `FilesystemTestCase`
+  are unused.
 - Shared mock factories in `tests/Unit/MockFactory.php` — use these before
   creating inline mocks for commonly mocked types.
 - Support utilities (`ConfigurationAssertions`, `ConfigurationBuilder`) live in
@@ -194,10 +196,11 @@ All five must pass with zero errors before committing. Fix with
 
 ### Branch Strategy
 
-- Main branch: `master`. Development branch: `develop`.
-- Feature branches: `feature/NNN-short-description`.
-- Issue/bugfix branches: `issue/NNN-short-description`.
-- Release branches: `release/X.Y.Z`.
+- Trunk-based on `main` (ADR-0006); support branches per older TYPO3 major are
+  cut on demand (`13.x`).
+- Work branches: `<type>/<GL-number>-short-description`
+  (e.g. `task/91-adr-corrections`, `bugfix/...`).
+- One MR per GitLab issue.
 
 ### Definition of Done
 
@@ -256,12 +259,15 @@ A feature or bugfix is not done until:
 
 ### Common Mistakes
 
-- vfsStream does not support all filesystem operations — test real-filesystem edge
-  cases in `tests/Integration/`, not `tests/Unit/`.
+- vfsStream does not support glob() or realpath(); this is why unit tests use real
+  temporary directories (see Test Organization).
 - `ToolRunRequest` is immutable. Do not attempt to mutate it inside runners; create
   a new instance if variant behavior is needed.
-- PHPStan runs with `--memory-limit=1G`. Do not lower this; large TYPO3 projects
-  exhaust memory at the default limit (the original reason for this package).
+- This repository's `composer sca:php` runs PHPStan at level 6 with
+  `--memory-limit=1G`; do not lower it. qt itself passes a level and memory
+  limit to PHPStan only when configured (`--level`, `--memory-limit`,
+  `tools.phpstan.*`); otherwise the level of the PHPStan config and the
+  calculated memory estimate apply (GL#56, GL#83).
 - `composer fix` does NOT fix editorconfig violations. Run `composer fix:editorconfig`
   separately or CI will fail on whitespace/line-ending issues.
 
@@ -280,4 +286,4 @@ For humans:
 - Update when the technology stack or architectural patterns change.
 - Remove rules that have become obvious or are now enforced by tooling.
 
-Last updated: 2026-04-22
+Last updated: 2026-12-18

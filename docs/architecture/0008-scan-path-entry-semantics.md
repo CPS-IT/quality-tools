@@ -101,8 +101,9 @@ questions in GL#52.
 
 ### Alternative 5: Keep the tool fallbacks and print a summary warning
 - Least disruptive, but the tools would still analyse something other than
-  what was configured, contrary to the rule that the project root is never
-  added.
+  what the user configured, contrary to the rule that neither entry form adds
+  the project root. (With only the default scan paths and none present, the
+  tool fallbacks remain; see Negative Consequences and GL#76.)
 - Not chosen.
 
 ## References

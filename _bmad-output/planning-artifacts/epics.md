@@ -31,10 +31,10 @@ This document provides the complete epic and story breakdown for quality-tools, 
 - FR08: A developer can generate a starter `.quality-tools.yaml` configuration file using `qt config:init`.
 - FR09: A developer can validate their `.quality-tools.yaml` against the defined schema using `qt config:validate`, receiving error messages that identify the failing field, the invalid value, and the expected format for any violations.
 - FR10: A developer can inspect the fully resolved configuration (including all defaults and overrides) using `qt config:show`.
-- FR11: A developer can configure additional scan paths beyond the standard project structure in `.quality-tools.yaml`.
+- FR11: A developer can configure the scan paths in `.quality-tools.yaml`; configured paths replace the default scan paths (directories, glob entries and vendor namespace entries, ADR-0008) and can be narrowed with exclude paths (ADR-0007).
 - FR12: A developer can define tool-specific configuration overrides (config file path, scan paths, enabled state) per tool in `.quality-tools.yaml`.
 - FR13: A developer can configure whether warnings cause a non-zero exit code globally and per tool in `.quality-tools.yaml`.
-- FR14: The configuration system resolves an 8-level precedence hierarchy -- from highest to lowest: CLI arguments, project root config, config directory config, tool-specific project config, tool-specific config directory, package config, global user config (~/.quality-tools.yaml), package defaults -- ensuring local and CI invocations produce identical results when given the same inputs.
+- FR14: The configuration system resolves a 7-level precedence hierarchy -- from highest to lowest: CLI arguments, project root config, config directory config, tool-specific project config, tool-specific config directory, global user config (~/.quality-tools.yaml), package defaults -- ensuring local and CI invocations produce identical results when given the same inputs. The package-level configuration source was removed (ADR-0010).
 - FR15: The configuration schema prevents directory traversal and system path injection in all path-accepting fields.
 - FR16: All lint and fix commands exit with code 0 on success and a non-zero code on any failure or warning (subject to `tolerateWarnings` configuration).
 - FR17: All lint and fix commands operate without user interaction and write all output to stdout or stderr as plain text; ANSI color codes are omitted unless the `--ansi` flag is explicitly set.
@@ -224,6 +224,10 @@ So that no command fails at startup due to a wiring error or missing service def
 
 ### Story 2.4: Comprehensive security test suite (Feature 033)
 
+**Status:** Deferred (2026-12-18). Labelled `nice-to-have`, outside the current
+phase; GL#13 removed from milestone 2. Also covers the unchecked `../` and
+absolute scan / exclude entries noted in `deferred-work.md`.
+
 As a package maintainer,
 I want a dedicated suite of security-focused tests covering all entry points,
 So that path traversal, injection attempts, and environment variable misuse are demonstrably rejected and future regressions are caught automatically.
@@ -256,6 +260,39 @@ So that I can customize typoscript-lint rules with the standard filename without
 - **And** a unit test covers the `.yaml` extension variant being recognized as a tool config
 - **And** an integration test verifies end-to-end command execution with a root-level `typoscript-lint.yaml` file succeeds without error
 - **And** all existing tests continue to pass
+- **And** all five quality gates pass with zero errors
+
+### Story 2.6: Fix the remaining defects of milestone 2 before release 14.1.0
+
+As a developer,
+I want the defects found by the documentation check and the code review fixed,
+So that 14.1.0 behaves as documented.
+
+**Acceptance Criteria:**
+
+- **Given** GL#63, 67, 70, 71, 73, 74, 75, 78, 86, 88 and 89
+- **When** the story is complete
+- **Then** each issue is fixed in its own MR with tests, following the "Expected" section of the issue
+- **And** `qt --version` prints the installed version (GL#71)
+- **And** `tools.<tool>.enabled: false` makes the single-tool commands skip the tool with a notice and exit 0 (GL#63)
+- **And** `tools.<tool>.config_file` in `~/.quality-tools.yaml` stays unsupported and produces a warning (GL#78)
+- **And** user documentation and CHANGELOG are updated per issue
+- **And** all five quality gates pass with zero errors
+
+Release 14.1.0 also requires Story 1.3 (GL#16, TYPO3 version support matrix).
+
+### Story 2.7: Decide and implement configuration behaviour (follow-up)
+
+As a package maintainer,
+I want the open configuration questions decided and recorded,
+So that qt's configuration behaves predictably and the documentation can state it.
+
+**Acceptance Criteria:**
+
+- **Given** GL#64, 65, 66, 69, 72, 76, 77 (decisions), GL#68, GL#87 and GL#92 (configuration caching) (milestone "Epic 2 follow-up: Configuration Decisions")
+- **When** the story is complete
+- **Then** each decision is recorded in an ADR or in the issue, and implemented or deprecated (ADR-0011 pattern)
+- **And** GL#76 also decides the tool fallback when none of the default scan paths exists (ADR-0008)
 - **And** all five quality gates pass with zero errors
 
 ---
@@ -343,7 +380,7 @@ So that PHPStan results are available as structured data for report generation w
 - **And** `PhpStanRunner` is moved to `src/Tool/Runner/Phpstan/PhpStanRunner.php`
 - **And** `ToolRunResult.findings` contains the parsed `PhpstanFinding` instances
 - **And** `PhpstanFinding` implements `FindingInterface`; all fields are readonly and set in the constructor
-- **And** unit tests use a virtual filesystem abstraction for isolation; integration tests invoke the real binary
+- **And** unit tests do not run the tool binary (use temporary directories for filesystem access); integration tests invoke the real binary
 - **And** all five quality gates pass with zero errors
 
 ### Story 3.5: Implement dual-output mode and Finding DTOs for Rector
@@ -362,7 +399,7 @@ So that Rector results are available as structured data for report generation wi
 - **And** `RectorRunner` is moved to `src/Tool/Runner/Rector/RectorRunner.php`
 - **And** `ToolRunResult.findings` contains the parsed `RectorFinding` instances
 - **And** `RectorFinding` implements `FindingInterface`; all fields are readonly and set in the constructor
-- **And** unit tests use a virtual filesystem abstraction; integration tests invoke the real binary
+- **And** unit tests do not run the tool binary (use temporary directories for filesystem access); integration tests invoke the real binary
 - **And** all five quality gates pass with zero errors
 
 ### Story 3.6: Implement dual-output mode and Finding DTOs for PHP CS Fixer, Fractor, and TypoScript Lint
@@ -564,6 +601,9 @@ So that I can fix configuration errors without guessing or reading the schema ma
 
 ### Story 6.2: Additional scan paths and tool-specific path overrides
 
+**Status:** Done (GL#31). Note: `paths.additional` named in the AC is
+deprecated (ADR-0011); `paths.scan` replaces the default scan paths (GL#45).
+
 As a developer,
 I want `paths.additional` and `tools.<tool>.paths` configuration to be resolved and applied correctly end-to-end,
 So that I can direct tools to scan non-standard directories without encountering runtime errors.
@@ -632,7 +672,7 @@ So that EditorConfig compliance is part of the standard quality workflow without
 - **And** `EditorConfigRunner` is located in `src/Tool/Runner/EditorConfig/` and implements `ToolRunnerInterface`
 - **And** if EditorConfig CLI has no JSON output mode, the runner uses the synthetic Finding fallback pattern and documents this in its class docblock
 - **And** `EditorConfigFinding` and `EditorConfigAnalysisSummary` DTOs are present in `src/Tool/Runner/EditorConfig/`
-- **And** unit tests use a virtual filesystem abstraction; integration tests invoke the real binary
+- **And** unit tests do not run the tool binary (use temporary directories for filesystem access); integration tests invoke the real binary
 - **And** all five quality gates pass with zero errors
 
 ### Story 7.2: Auto-provision `.editorconfig` template on `qt config:init`
@@ -710,6 +750,8 @@ So that developers can surface TypoScript deprecations for v14 without modifying
 - **And** all existing tests pass with zero linting errors
 
 ### Story 1.3: Publish TYPO3 version support matrix
+
+**Note (2026-12-18):** Required before release 14.1.0 (GL#16).
 
 As a developer evaluating the package,
 I want a published document showing which TYPO3 versions are supported, with what PHP requirements and support type,
@@ -789,6 +831,9 @@ So that `qt lint` and `qt fix` adapt to my project's toolset without requiring c
 - **And** `qt config:validate` reports a clear error if `execution_order` references an unknown tool name
 - **And** unit tests cover: one tool disabled, all tools disabled, custom order, partial order list, default order
 - **And** all five quality gates pass with zero errors
+
+Note: `tools.<tool>.enabled` is implemented for the single-tool commands in
+GL#63 (Story 2.6); this story reuses it for `qt lint` / `qt fix`.
 
 ---
 
